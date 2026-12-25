@@ -1,635 +1,812 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ice Journal</title>
-<meta name="claude:search" content="Торговый журнал трейдера в виде дашборда. Можно вести сделки, торговые планы и заметки, смотреть винрейт, профит-фактор, кривую доходности и анализ по парам, сетапам и месяцам. Trading journal.">
-<style>
-:root{color-scheme:dark;--bg:#060606;--card:#0e0e0f;--ink:#f2f2f2;--mute:#85858b;--line:#1f1f22;--up:#18e884;--down:#f0506e;--curve:#e9e9ee;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-:root[data-theme=light]{color-scheme:light;--bg:#f5f6f7;--card:#fff;--ink:#141416;--mute:#696971;--line:#e1e2e6;--up:#06894c;--down:#c22748;--curve:#33333a}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,"Segoe UI",sans-serif}
-.wrap{max-width:1000px;margin:auto;padding:0 16px}
-header{border-bottom:1px solid var(--line)}
-nav{display:flex;gap:26px;align-items:center;flex-wrap:wrap;min-height:58px}
-nav a,nav select{color:var(--mute);text-decoration:none;font-weight:600;background:var(--bg);border:0;padding:6px 0;font-size:13px}
-nav a.on{color:var(--ink);box-shadow:0 2px 0 var(--up)}
-nav b{font-size:14px;margin-right:12px}
-button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
-button{cursor:pointer;border-radius:20px;font-weight:600}
-.green{color:var(--up);border-color:var(--up);background:color-mix(in srgb,var(--up) 10%,transparent)}
-.head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:32px 0 20px}
-h1{font-size:26px;margin:0 auto 0 0}h2{font-size:20px;margin:26px 0 12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
-.stats span{color:var(--mute);font-size:12px}.stats b{display:block;font-size:18px}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px;margin-top:28px}
-.row{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
-.row .name{margin-right:auto;min-width:0;overflow-wrap:anywhere;cursor:pointer;background:none;border:0;padding:0;text-align:left}
-.row small,.mute{color:var(--mute)}
-.title{display:flex;justify-content:space-between;margin-bottom:8px;font-weight:600}.title a{color:var(--mute);font-size:12px}
-.tag{font-size:11px;font-weight:700;border-radius:10px;padding:2px 9px;background:var(--line)}
-.up{color:var(--up)}.down{color:var(--down)}
-.tag.up{background:color-mix(in srgb,var(--up) 14%,transparent)}.tag.down{background:color-mix(in srgb,var(--down) 14%,transparent)}
-.big{font-size:38px;font-weight:800;margin-right:12px}
-svg{display:block;width:100%;height:260px;overflow:visible}
-dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(440px,92vw)}
-dialog::backdrop{background:#000a}
-dialog label{display:block;margin-bottom:8px;color:var(--mute)}
-dialog label>*{display:block;width:100%}
-.tabs{display:contents}.fab{display:none}
-.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
-.cal button{border-radius:8px;padding:4px 0;min-height:58px;font-size:11px;font-weight:500;overflow:hidden}
-.cal button b{display:block;font-size:11px}.cal button.sel{border-color:var(--ink)}
-@media(max-width:600px){
-  body{font-size:15px;padding-bottom:130px;-webkit-text-size-adjust:100%}
-  input,select,textarea{font-size:16px;min-height:44px}button{min-height:44px}
-  .tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
-  nav .tabs a{flex:1;text-align:center;font-size:11px;min-height:44px;display:flex;align-items:center;justify-content:center}
-  nav .tabs a.on{box-shadow:0 -2px 0 var(--up)}
-  nav{gap:12px}nav b{margin:0}
-  .stats{grid-template-columns:1fr 1fr}.card{padding:12px}.head{margin:18px 0 14px}h1{font-size:22px;width:100%}.row{min-height:48px;gap:7px}
-  .fab{display:block;position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:6;width:56px;height:56px;border-radius:50%;font-size:28px;background:var(--up);border:0;color:#000}
-  dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))}
-}
-.tabs svg,.tabs .s{display:none}
-@media(max-width:600px){
-  .tabs{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:4px;border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);border-radius:36px;background:color-mix(in srgb,var(--card) 68%,transparent);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:0 8px 28px #0007}
-  nav .tabs a{flex-direction:column;gap:2px;min-width:0;min-height:56px;padding:4px 0;border-radius:30px;color:var(--ink);font-size:10.5px}
-  nav .tabs a.on{box-shadow:none;color:var(--up);background:color-mix(in srgb,var(--ink) 11%,transparent)}
-  .tabs svg{display:block;width:26px;height:26px;fill:currentColor}
-  .tabs .l{display:none}.tabs .s{display:block}
-  .fab{bottom:calc(108px + env(safe-area-inset-bottom,0px))}
-  body{padding-bottom:170px}
-  .tabs{bottom:calc(20px + env(safe-area-inset-bottom,0px));padding:5px;border:0;border-radius:40px;background:linear-gradient(180deg,color-mix(in srgb,var(--ink) 12%,transparent),color-mix(in srgb,var(--ink) 3%,transparent) 45%,color-mix(in srgb,var(--ink) 8%,transparent)),color-mix(in srgb,var(--card) 38%,transparent);-webkit-backdrop-filter:blur(14px) saturate(220%) brightness(1.15);backdrop-filter:blur(14px) saturate(220%) brightness(1.15);box-shadow:inset 0 1px 1px #fff7,inset 0 -1px 1px #fff3,inset 0 0 14px #ffffff17,0 10px 32px #0008}
-  nav .tabs a{min-height:62px;transition:background .25s,transform .25s}
-  nav .tabs a:active{transform:scale(1.08)}
-  nav .tabs a.on{background:linear-gradient(180deg,color-mix(in srgb,var(--ink) 20%,transparent),color-mix(in srgb,var(--ink) 8%,transparent));box-shadow:inset 0 1px 1px #fff8,inset 0 -1px 2px #fff3,0 2px 10px #0005}
-}
-@media(prefers-reduced-motion:reduce){nav .tabs a{transition:none!important}}
-form.trade .block{margin-bottom:12px}form.trade .block small{display:block;color:var(--mute);margin-bottom:4px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{flex:1;min-height:42px;border-radius:12px;padding:6px 8px}
-.chips button.on{border-color:currentColor;background:color-mix(in srgb,currentColor 16%,transparent)}
-dialog label.result input{font-size:34px;font-weight:800;text-align:center}
-form.trade details{margin-bottom:10px}form.trade summary{cursor:pointer;color:var(--mute);padding:8px 0}
-.acts{display:flex;gap:8px;position:sticky;bottom:-16px;background:var(--card);padding:10px 0}.acts .green{flex:1;min-height:48px}
-button,a,.chips,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-button,nav,.stats,.cal{-webkit-user-select:none;user-select:none}
-@media(max-width:600px){
-  html,body{overscroll-behavior-y:contain;overflow-x:hidden}
-  .wrap{padding:0 12px}nav{min-height:48px}
-  .head{gap:8px}.head .green{display:none}h1{font-size:24px}
-  .stats{gap:8px}.stats .card{padding:10px 12px}.stats b{font-size:21px}
-  .two{margin-top:16px;gap:10px}.big{font-size:32px}h2{font-size:18px;margin:18px 0 10px}
-  .row small{font-size:11px;white-space:nowrap}.row .name small{display:block}
-  .card{border-radius:18px}button:active{transform:scale(.96)}
-}
-html:has(dialog[open]),html:has(dialog[open]) body{overflow:hidden;overscroll-behavior:none}
-@media(max-width:600px){
-  dialog[open]{position:fixed;inset:0;width:100%;max-width:100%;height:100%;max-height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
-  dialog *{min-width:0;max-width:100%}
-  dialog input,dialog select,dialog textarea{width:100%}
-  dialog input[type=date]{-webkit-appearance:none;appearance:none;display:block;text-align:left}
-  dialog textarea{resize:none}
-}
-.sec{background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:20px;padding:14px;margin-bottom:12px}
-.sec h3{margin:0 0 10px;font-size:15px}.sec input,.sec select,.sec textarea{background:var(--bg);border-radius:12px}
-.hero{text-align:center}dialog .hero label.result input{background:none;border:0;font-size:46px}
-.hero .block small{display:none}
-.tfs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-dialog label.tf{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:62px;margin:0;border:1px dashed var(--line);border-radius:14px;cursor:pointer;color:var(--ink)}
-dialog label.tf>*{width:auto}dialog label.tf span{font-size:12px;color:var(--mute)}
-dialog label.tf.has{border:1px solid var(--up)}
-.shot{position:relative;margin-bottom:8px}.shot img{display:block;width:100%;border-radius:12px}
-.shot button{position:absolute;top:8px;right:8px;background:#000b;color:#fff;border:0;min-width:36px;min-height:36px}
-@media(max-width:600px){nav .tabs a{background:transparent}nav .tabs a.on{background:color-mix(in srgb,var(--ink) 16%,transparent)}}
-.bar{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-16px;z-index:3;background:var(--card);padding:8px 0;margin-bottom:8px}.bar h2{margin:0}.bar button{width:44px;height:44px;padding:0}
-@media(max-width:600px){
-  .bar{top:calc(-16px - env(safe-area-inset-top,0px));padding-top:calc(8px + env(safe-area-inset-top,0px))}
-  .row{content-visibility:auto;contain-intrinsic-size:auto 48px}
-  #chart{margin:0 -4px;width:calc(100% + 8px)}
-}
-.bar h2{flex:1;text-align:center;font-size:20px}
-.pair2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pair2>.sec{padding:12px}
-.sec input,.sec select{min-height:50px;font-weight:600}
-form.trade .hero{text-align:left}.hero .top{display:flex;align-items:center;gap:10px}
-.hero .top label{width:58%;margin:0;font-size:0}dialog .hero label.result input{text-align:left;font-size:42px;padding:0}
-.spark{flex:1;min-width:0}.spark svg{width:100%;height:64px}
-.hero .chips button{min-height:52px;border-radius:16px;white-space:nowrap}
-dialog label.tf:nth-child(-n+2){grid-column:span 2;min-height:100px}
-form.trade details.sec summary{margin:0;color:var(--ink);font-weight:700}
-.acts button{min-height:56px;border-radius:18px}.acts>button:first-child{flex:1}.acts .green{flex:1.6;background:var(--up);color:#000}
-#del{display:block;margin:4px auto;border:0;background:none}
-.ic{width:22px;height:22px;flex:none;display:inline-block;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
-.ic.up{stroke:var(--up)}.ic.down{stroke:var(--down)}
-dialog:has(form.trade){background:var(--bg)}dialog:has(form.trade) .bar{background:var(--bg)}
-.bar button{border-radius:50%;background:var(--card);font-size:22px;line-height:1;flex:none}
-form.trade .sec{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px;margin-bottom:12px}
-:root:not([data-theme=light]) form.trade .sec{background:#141416;border-color:#222226}
-form.trade .pair2>.sec{margin-bottom:12px;padding:12px}form.trade .pair2 .pair2,form.trade .sec .pair2{gap:10px}
-dialog form.trade label{font-size:13px;margin-bottom:8px}.sec h3{display:flex;align-items:center;gap:10px}
-dialog .field{display:flex;align-items:center;gap:8px;position:relative;min-height:50px;margin-top:6px;padding:0 10px;background:var(--bg);border:1px solid var(--line);border-radius:14px;color:var(--ink)}
-.field i{font-style:normal;display:flex;color:var(--mute)}.field i:empty{display:none}
-dialog .field input,dialog .field select{flex:1;min-width:0;width:100%;border:0;background:transparent;padding:0;appearance:none;-webkit-appearance:none;font-size:16px;font-weight:700;outline:0}
-.field:focus-within{border-color:var(--mute)}.field .ic:last-child{color:var(--mute);width:18px;pointer-events:none}
-.field b{flex:1;font-size:15px;white-space:nowrap;pointer-events:none}
-dialog .field.over input{position:absolute;inset:0;opacity:0;height:100%}
-dialog .hero .top .resv{background:none;border:0;padding:0;margin:0;min-height:58px}
-dialog .hero .resv b{font-size:44px;font-weight:800;line-height:1.2}
-dialog .hero .resv input:focus{opacity:1;font-size:40px;text-align:left}.resv input:focus+b{visibility:hidden}
-.hero .top label{width:auto!important;flex:none}.trend .ic{width:30px;height:30px}
-.info{background:none;border:0;padding:0;min-height:0!important;color:var(--mute);vertical-align:middle}.info .ic{width:18px;height:18px}
-.spark svg{height:76px;overflow:visible}
-.hero .chips{flex-wrap:nowrap}.hero .chips button{background:transparent;font-size:14px}.hero .chips button.on{box-shadow:0 0 12px color-mix(in srgb,currentColor 45%,transparent)}
-dialog label.tf.main{min-height:128px;padding:10px;text-align:center;gap:4px}
-dialog label.tf.main b{font-size:16px}dialog label.tf.main span{line-height:1.3;max-width:130px}
-dialog label.tf.main .ic{width:38px;height:38px;color:var(--mute)}
-.two-up{grid-template-columns:1fr 1fr}dialog .two-up label.tf{grid-column:auto!important}
-.more summary{padding:10px 0;color:var(--mute);cursor:pointer;font-size:13px}.more label.tf:nth-child(-n+2){grid-column:auto!important;min-height:62px!important}
-form.trade details.sec summary{display:flex;align-items:center;gap:12px;list-style:none;padding:0}
-summary::-webkit-details-marker{color:transparent}details.sec summary>span{flex:1}details.sec summary small{display:block;font-weight:400;color:var(--mute)}
-details.sec[open] summary{margin-bottom:12px}
-.acts{background:var(--bg)!important}.acts button{border-radius:22px!important;white-space:nowrap;font-size:15px}
-dialog .hero .top label.result{display:flex;align-items:center;gap:10px}dialog .hero .top label.result>*{width:auto;margin:0}
-input[type=number]{-moz-appearance:textfield}input::-webkit-inner-spin-button{display:none}
-dialog label.tf{border-color:color-mix(in srgb,var(--mute) 55%,transparent)}
-@media(max-width:600px){.acts{bottom:calc(-24px - env(safe-area-inset-bottom,0px))!important;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}}
-#zoom[open]{display:block;position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100%;max-width:100%;max-height:100%;background:#000;overflow:hidden;touch-action:none}
-#zoom .stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center;touch-action:none}
-#zoom img{max-width:100%;max-height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
-.zbar{position:absolute;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:8px}
-.zbar button{min-width:52px;min-height:48px;background:#222c;color:#fff;border:1px solid #fff3;font-size:18px}
-.shot img{cursor:zoom-in}
-.ztop{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;z-index:2;min-height:48px;padding:8px 18px;background:#222d;color:#fff;border:1px solid #fff5;font-size:16px}
-@media(max-width:600px){.head button[data-type]{display:none}h1{width:auto}.two{grid-template-columns:1fr}
-.stats .card{min-height:68px}.stats span{font-size:11px}}
-.sx{overflow-x:auto}.sx table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:13px}.sx td,.sx th{padding:7px 8px;text-align:left;border-bottom:1px solid var(--line)}.sx th{color:var(--mute);font-weight:500}
-.sx i{display:block;height:4px;border-radius:2px;min-width:2px;margin-top:3px}.stats summary{list-style:none;cursor:pointer}.flt summary{font-weight:700;cursor:pointer}.flt label{display:block;color:var(--mute);margin:8px 0}.flt label>*{display:block;width:100%}
-.hero2{background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--up) 15%,transparent),transparent 60%),var(--card);border:1px solid var(--line);border-radius:26px;padding:16px;margin-bottom:12px}
-.hero2 .big{display:block;font-size:44px;margin:2px 0 4px}.hero2 svg{height:240px}
-.seg{display:flex;gap:6px;margin-bottom:12px}.seg button{flex:1;min-height:38px;font-size:13px}.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.bub{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:800;background:var(--line)}
-.bub.up{background:color-mix(in srgb,var(--up) 18%,transparent);color:var(--up)}.bub.down{background:color-mix(in srgb,var(--down) 18%,transparent);color:var(--down)}
-.more2{margin-top:12px}.more2 summary{cursor:pointer;font-weight:600;margin-bottom:8px}.more2 .stats{margin-top:10px}
-.row.link{display:flex;width:100%;color:var(--ink);text-decoration:none;background:none;border-radius:0;border:0;border-top:1px solid var(--line);font-size:15px;padding:14px 0;text-align:left}
-.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kpis .card{padding:12px 14px;border-radius:16px}.kpis span{font-size:11px;color:var(--mute);letter-spacing:.04em}.kpis b{display:block;font-size:26px;line-height:1.2}
-.kwin{display:flex;justify-content:space-between;align-items:center}.ring{width:58px;height:58px;flex:none}
-.mini-cal button{min-height:46px;font-size:12px;border-radius:10px;padding:2px 0}.mini-cal button b{font-size:10px}.mini-cal .today{border-color:var(--ink)}
-.title .mini{min-height:34px;padding:2px 12px;border-radius:12px}
-.seg{margin-bottom:10px}.card{border-radius:16px}
-.swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.sw{min-height:64px;border-radius:16px;display:flex;align-items:flex-end;justify-content:flex-start;padding:6px 8px;border:2px solid var(--line)}.sw small{background:#000a;color:#fff;border-radius:8px;padding:1px 6px}.sw.on{border-color:var(--ink)}
-.wk{grid-template-columns:repeat(7,minmax(0,1fr)) 54px!important}.cal button em{display:block;font-style:normal;font-size:9px;opacity:.8;font-weight:400}.legend{font-size:12px;margin:10px 0 0}.mini-cal button{min-height:52px!important}.wsum{align-self:center;font-size:11px;font-weight:700;border-left:1px solid var(--line)}
-.calc label{display:block;color:var(--mute);margin-bottom:10px}.calc label>*{display:block;width:100%;margin-top:4px}.result2{margin-top:6px}.result2 .big{display:block;font-size:40px}.result2 button{margin-top:12px;width:100%}
-.acct{display:block;width:100%;text-align:left;margin-bottom:12px;border-radius:16px;cursor:pointer;font-weight:400}.acct .title{font-weight:700}
-.pbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:4px 0}.pbar i{display:block;height:100%}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ICE CLUB Journal — Dashboard</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script src="./config.js"></script>
+  <script>
+    (function() {
+      var libs = [
+        'https://' + 'cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
+        'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2'
+      ];
+      libs.forEach(function(src) {
+        var s = document.createElement('script');
+        s.src = src;
+        s.async = false;
+        document.head.appendChild(s);
+      });
+    })();
+  </script>
 </head>
 <body>
-<header><nav class="wrap">
-<b>❄ ICE CLUB</b>
-<div class="tabs"><a href="#home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg><span class="l">Home</span><span class="s">Главная</span></a><a href="#journal"><svg viewBox="0 0 24 24"><path d="M4 11h4v10H4zM10 3h4v18h-4zM16 8h4v13h-4z"/></svg><span class="l">Trading Journal</span><span class="s">Сделки</span></a><a href="#calendar"><svg viewBox="0 0 24 24"><path d="M6 2h2v2h8V2h2v2h3v17H3V4h3zM5 10v9h14v-9z"/></svg><span class="l">Calendar</span><span class="s">Календарь</span></a><a href="#stats"><svg viewBox="0 0 24 24"><path d="M11 2a10 10 0 1011 11H11zM14 2v8h8a9 9 0 00-8-8z"/></svg><span class="l">Analytics</span><span class="s">Анализ</span></a><a href="#more"><svg viewBox="0 0 24 24"><path d="M5 10a2 2 0 100 4 2 2 0 000-4zm7 0a2 2 0 100 4 2 2 0 000-4zm7 0a2 2 0 100 4 2 2 0 000-4z"/></svg><span class="l">More</span><span class="s">Ещё</span></a></div>
 
-<small id="sync" class="mute" style="margin-left:auto">только это устройство</small><button id="pal" aria-label="Цвета" style="margin-left:6px">🎨</button><button id="theme" aria-label="Сменить тему">☀</button>
-</nav></header>
-<main class="wrap" id="view"></main>
-<dialog id="dlg"></dialog>
-<dialog id="zoom" aria-label="Просмотр фото"><div class="stage"><img alt="Фото сделки"></div><button type="button" class="ztop" aria-label="Закрыть фото">✕ Закрыть</button><div class="zbar"><button type="button" data-z="out" aria-label="Уменьшить">−</button><button type="button" data-z="fit">По экрану</button><button type="button" data-z="in" aria-label="Увеличить">+</button><button type="button" data-z="x" aria-label="Закрыть">✕</button></div></dialog>
-<script>
-const KEY='tj2',$=id=>document.getElementById(id);
-let db={name:'Trader',theme:'dark',trades:[],plans:[],notes:[],rules:[],accts:[]};
-try{Object.assign(db,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
-db.trades.forEach(t=>t.dir={Buy:'Long',Sell:'Short'}[t.dir]||t.dir);
-const save=()=>{push();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alertBox('Браузер не дал сохранить. Скопируйте резервную копию в настройках.')}};
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const total=a=>a.reduce((s,t)=>s+(+t.ret||0),0);
-const sum=total;
-const pct=v=>(v>0?'+':'')+v.toFixed(2)+'%';
-const cls=v=>v>0?'up':v<0?'down':'';
-const byDate=a=>[...a].sort((x,y)=>(x.date+(x.time||'')).localeCompare(y.date+(y.time||''))||String(x.id).localeCompare(String(y.id)));
-const day=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-const FORMS={
-accts:['Счёт',[['date','Дата старта','date'],['pair','Название счёта'],['type','Тип',['Prop','Live','Demo']],['bal','Стартовый баланс, $','number'],['ddd','Дневной лимит просадки, %','number'],['ddm','Общий лимит просадки, %','number'],['tgt','Цель прибыли, %','number']]],
-rules:['Правило',[['date','Дата','date'],['pair','Правило'],['note','Пояснение','area']]],
-trades:['Сделка',[['date','Дата','date'],['pair','Пара'],['account','Счёт'],['dir','Позиция (лонг / шорт)',['','Long','Short']],['setup','Сетап'],['risk','Риск, %',['','0.25','0.5','1','1.5','2','3','4','5']],['rr','RR','number'],['outcome','Исход',['','Прибыль','Убыток','Безубыток']],['ret','Прибыль, % (считается сама, можно поправить)','number'],['session','Торговая сессия',['','Asia','London','New York']],['sl','Stop Loss','number'],['tp','Take Profit','number'],['time','Время входа','time'],['market','Рынок',['','Trending','Ranging','High volatility','Low volatility','News']],['mae','MAE, R','number'],['mfe','MFE, R','number'],['duration','Длительность, мин','number'],['plan','По торговому плану',['','Да','Нет']],['riskok','Риск соблюдён',['','Да','Нет']],['setupok','Вход по сетапу',['','Да','Нет']],['movedsl','Двигал SL',['','Да','Нет']],['early','Закрыл раньше',['','Да','Нет']],['emotion','Эмоциональный вход',['','Да','Нет']],['htf','HTF-контекст есть',['','Да','Нет']],['liq','Ликвидность снята',['','Да','Нет']],['bos','Слом структуры есть',['','Да','Нет']],['mood','Эмоциональное состояние',['','Спокойствие','Уверенность','Страх','Жадность','Тильт','Усталость']],['note','Комментарий','area']]],
-plans:['План дня',[['date','Дата','date'],['pair','Пара'],['bias','Настрой',['BULLISH','BEARISH','NEUTRAL']],['note','Уровни и сценарий','area']]],
-notes:['Заметка',[['date','Дата','date'],['pair','Заголовок'],['note','Текст','area']]]};
-function alertBox(text){$('dlg').innerHTML=`<p>${esc(text)}</p><button data-close>Закрыть</button>`;$('dlg').open||$('dlg').showModal()}
-function openForm(type,id){
-  const item=db[type].find(x=>x.id===id)||{date:preDate||new Date().toLocaleDateString('sv'),pair:(preset&&preset.pair)||(type==='notes'||type==='rules'||type==='accts'?'':byDate(db.trades).at(-1)?.pair||'GBPUSD'),risk:(preset&&preset.risk)||(type==='trades'?byDate(db.trades).at(-1)?.risk:undefined)};
-  const [title,fields]=FORMS[type];
-  $('dlg').innerHTML=`<div class="bar"><h2>${title}</h2><button type="button" data-close aria-label="Закрыть">✕</button></div><form>${fields.map(([k,l,t])=>{const v=esc(item[k]);
-    const input=Array.isArray(t)?`<select name="${k}">${t.map(o=>`<option${o===item[k]?' selected':''}>${o}</option>`).join('')}</select>`
-    :t==='area'?`<textarea name="${k}" rows="4">${v}</textarea>`
-    :`<input name="${k}" type="${t||'text'}" step="any"${t==='number'?' inputmode="decimal"':''} value="${v}"${['date','pair','ret'].includes(k)?' required':''}>`;
-    return`<label>${l}${input}</label>`}).join('')}<button class="green">Сохранить</button> <button type="button" data-close>Отмена</button> ${id?'<button type="button" id="del" class="down">Удалить</button>':''}</form>`;
-  $('dlg').showModal();
-  if(type==='trades')calcBlock(item);
-  const savePics=type==='trades'?photoBlock(id):()=>{};
-  if(type==='trades')styleTrade();
-  $('dlg').querySelector('form').onsubmit=e=>{e.preventDefault();const data={...Object.fromEntries(new FormData(e.target)),id:id||String(Date.now()),photos:item.photos};db[type]=db[type].filter(x=>x.id!==data.id).concat(data);save();$('dlg').close();render();savePics(data.id)};
-  if(id)$('del').onclick=e=>{if(e.target.dataset.sure){db[type]=db[type].filter(x=>x.id!==id);save();$('dlg').close();render()}else{e.target.dataset.sure=1;e.target.textContent='Точно удалить?'}};
-}
-function settings(){
-  $('dlg').innerHTML=`<h2>Настройки</h2><label>Ваше имя<input id="nm" value="${esc(db.name)}"></label><label>Резервная копия (скопируйте или вставьте)<textarea id="bk" rows="5">${esc(JSON.stringify(db))}</textarea></label><button id="ok" class="green">Сохранить имя</button> <button id="imp">Загрузить копию</button> <button data-close>Закрыть</button><p id="err" class="down"></p>`;
-  $('dlg').showModal();
-  $('ok').onclick=()=>{db.name=$('nm').value.trim()||'Trader';save();$('dlg').close();render()};
-  $('imp').onclick=()=>{try{const d=JSON.parse($('bk').value);if(!['trades','plans','notes'].every(k=>Array.isArray(d[k])&&d[k].every(x=>typeof x.date==='string'&&typeof x.id==='string')))throw 0;db={...db,...d};save();$('dlg').close();render()}catch(e){$('err').textContent='Это не копия журнала. Вставьте текст целиком.'}};
-}
-function list(type,items){
-  if(!items.length)return'<p class="mute">'+({plans:'Планов пока нет.',notes:'Заметок пока нет.',rules:'Правил пока нет.'}[type]||'Сделок пока нет.')+(type==='plans'&&(location.hash.slice(1)||'home')==='home'?' Добавьте через New Plan.':' Нажмите «+», чтобы добавить.')+'</p>';
-  return items.map(x=>{
-    const name=type==='plans'?'План — '+x.pair:type==='trades'?'№'+(byDate(db.trades).indexOf(x)+1)+'  '+x.pair:x.pair;
-    const tag=type==='trades'?`<span class="tag ${cls(+x.ret)}">${pct(+x.ret)}</span>`:type==='plans'?`<span class="tag ${x.bias==='BULLISH'?'up':x.bias==='BEARISH'?'down':''}">${esc(x.bias)}</span>`:'';
-    return`<div class="row" data-s="${esc([x.pair,x.dir,x.setup,x.account,x.note].join(' ').toLowerCase())}">${type==='trades'?`<span class="bub ${x.dir==='Short'?'down':x.dir==='Long'?'up':''}">${x.dir==='Short'?'↘':x.dir==='Long'?'↗':'•'}</span>`:'<span style="color:#5b8def">●</span>'}<button class="name" data-type="${type}" data-id="${esc(x.id)}"><b>${esc(name)}</b> <small>${esc(type==='trades'?[x.dir,x.account,CHK(x)].filter(Boolean).join(' · '):'')}</small>${type==='rules'&&x.note?`<small style="display:block;white-space:pre-wrap">${esc(x.note)}</small>`:''}</button>${tag}${type==='rules'?'':`<small>${day(x.date)}</small>`}</div>`}).join('');
-}
-function chart(){
-  const t=periodList(),box=$('chart');if(!box)return;
-  let s=0;const v=[0,...t.map(x=>s+=+x.ret||0)],w=box.clientWidth||900,min=Math.min(...v),range=Math.max(...v)-min||1;
-  const p=v.map((n,i)=>[i*w/Math.max(v.length-1,1),230-(n-min)/range*200]);
-  if(p.length<2)p.push([w,p[0][1]]);
-  const line=p.map((q,i)=>{if(!i)return'M'+q;const a=p[i-1],m=(a[0]+q[0])/2;return`C${m},${a[1]} ${m},${q[1]} ${q}`}).join('');
-  box.innerHTML=`<defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--curve)" stop-opacity=".28"/><stop offset="1" stop-color="var(--curve)" stop-opacity="0"/></linearGradient></defs><path d="${line}L${w},260L0,260Z" fill="url(#g)"/><path d="M0,${p[0][1]}H${w}" stroke="var(--mute)" stroke-opacity=".3" stroke-dasharray="4"/><path d="${line}" fill="none" stroke="var(--curve)" stroke-width="2.5" style="filter:drop-shadow(0 0 7px var(--curve))"/>`+t.map((x,i)=>`<circle cx="${p[i+1][0]}" cy="${p[i+1][1]}" r="4" fill="var(--${+x.ret<0?'down':'up'})"><title>${esc(x.pair)} ${pct(+x.ret)}</title></circle>`).join('');
-}
-function metrics(a){
-  const win=total(a.filter(x=>+x.ret>0)),loss=-total(a.filter(x=>+x.ret<0));
-  return{net:sum(a),n:a.length,wr:a.length?Math.round(a.filter(x=>+x.ret>0).length/a.length*100):0,pf:loss?(win/loss).toFixed(2):win?'∞':'—'};
-}
-function render(){
-  document.documentElement.dataset.theme=db.theme;
-  const page=(location.hash.slice(1)||'home'),m=metrics(db.trades),recent=a=>byDate(a).reverse();
-  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+(({rules:'more',notes:'more',plan:'more',calc:'more',accts:'more'})[page]||page)));
-  const head=(title,buttons)=>`<div class="head"><h1>${title}</h1>${buttons}</div>`;
-  const add=(type,label)=>`<button data-type="${type}" class="${type==='trades'?'green':''}">${label}</button>`;
-  let html;
-  if(page==='home'){
-    const L=periodList(),h=metrics(L),w=L.filter(x=>+x.ret>0),l=L.filter(x=>+x.ret<0),be=L.length-w.length-l.length;
-    const aw=w.length?total(w)/w.length:null,al=l.length?-total(l)/l.length:null,ratio=aw!==null&&al?(aw/al).toFixed(2):'N/A';
-    const pc=n=>L.length?n/L.length*100:0;
-    const ring=`<svg viewBox="0 0 36 36" class="ring" aria-hidden="true"><circle r="15.9" cx="18" cy="18" fill="none" stroke="var(--line)" stroke-width="4"/>${[[0,pc(w.length),'up'],[pc(w.length),pc(be),'mute'],[pc(w.length)+pc(be),pc(l.length),'down']].map(([o,v,c])=>v?`<circle r="15.9" cx="18" cy="18" fill="none" stroke="var(--${c})" stroke-width="4" stroke-dasharray="${v} ${100-v}" stroke-dashoffset="${-o}" transform="rotate(-90 18 18)"/>`:'').join('')}</svg>`;
-    html=head(esc(db.name),'<button id="set" aria-label="Настройки">⚙</button>')
-    +`<div class="seg">${[['7','7 дн'],['30','30 дн'],['all','Всё']].map(([k,t])=>`<button data-period="${k}" class="${period===k?'on':''}">${t}</button>`).join('')}</div>`
-    +`<div class="kpis"><div class="card"><span>NET P&amp;L</span><b class="${cls(h.net)}">${L.length?pct(h.net):'N/A'}</b></div><div class="card kwin"><div><span>WIN RATE</span><b>${L.length?h.wr+'%':'N/A'}</b><small class="mute">${w.length}W · ${be}BE · ${l.length}L</small></div>${ring}</div><div class="card"><span>PROFIT FACTOR</span><b>${h.pf}</b></div><div class="card"><span>AVG WIN / LOSS</span><b>${ratio}</b></div></div>`
-    +`<div class="card" style="margin-top:12px"><div class="title">Накопленный результат<span class="mute">${h.n} сделок</span></div><svg id="chart"></svg></div>`
-    +`<div class="card" style="margin-top:12px"><div class="title"><span>${new Date(+month.slice(0,4),+month.slice(5)-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</span><span><button data-month="-1" class="mini" aria-label="Прошлый месяц">‹</button> <button data-month="1" class="mini" aria-label="Следующий месяц">›</button></span></div>${miniCal(month)}</div>`
-    +(db.accts.length?`<div class="card" style="margin-top:12px"><div class="title">Счета<a href="#accts">Все →</a></div>${db.accts.slice(0,3).map(a=>{const st=acctState(a);return`<div class="row"><b class="name">${esc(a.pair)}</b><small>${st.dayLeft===null?'':'сегодня ещё '+st.dayLeft.toFixed(1)+'%'}</small><span class="tag ${cls(st.net)}">${pct(st.net)}</span></div>`}).join('')}</div>`:'')
-    +`<div class="card" style="margin-top:12px"><div class="title">План на сегодня<a href="#plan">Все →</a></div>${db.plans.some(x=>x.date===today())?list('plans',db.plans.filter(x=>x.date===today())):'<button data-type="plans" class="green">+ План дня</button>'}</div>`
-    +`<div class="card" style="margin-top:12px"><div class="title">Последние сделки<a href="#journal">Все →</a></div>${list('trades',recent(db.trades).slice(0,5))}</div>`;
-  }else if(page==='accts'){
-    html=head('Счета',add('accts','+ Счёт'))+(db.accts.length?db.accts.map(acctCard).join(''):'<p class="mute">Добавьте счёт и укажите лимиты. В сделке выберите этот счёт в «Дополнительной информации».</p>')+'<p class="mute">Просадка считается от стартового баланса. У разных проп-фирм правила отличаются (скользящая просадка, расчёт по equity), сверьтесь с условиями своей фирмы.</p>';
-  }else if(page==='calc'){
-    let bal='';try{bal=localStorage.getItem('tj-bal')||''}catch(e){}
-    html=head('Калькулятор лота','')+`<div class="card calc"><label>Баланс счёта, $<input id="cb" type="number" inputmode="decimal" value="${esc(bal)}"></label><label>Риск, %<input id="cr" type="number" inputmode="decimal" step="any" value="1"></label><label>Инструмент<select id="cu"><option value="10" data-p="EURUSD">EURUSD, GBPUSD и др. с USD в конце (стоп в пипсах)</option><option value="100" data-p="XAUUSD">XAUUSD (стоп в долларах цены)</option><option value="5000" data-p="XAGUSD">XAGUSD (стоп в долларах цены)</option><option value="0">Свой</option></select></label><label id="cvw" hidden>$ за 1 единицу движения на 1 лот<input id="cv" type="number" inputmode="decimal"></label><label>Размер стопа<input id="cs" type="number" inputmode="decimal" step="any"></label><div id="cres" class="result2"></div></div><p class="mute">Расчёт по стандартным контрактам. У брокера размер контракта может отличаться, проверьте перед сделкой.</p>`;
-  }else if(page==='more'){
-    html=head('Ещё','')+`<div class="card">${[['accts','Счета и проп-лимиты','Просадка и цель по каждому счёту'],['plan','План дня','Bias и сценарий на день'],['calc','Калькулятор лота','Размер позиции под риск'],['rules','Правила','Свод торговых правил'],['notes','Заметки','Мысли и выводы']].map(([h,t,d])=>`<a class="row link" href="#${h}"><b class="name">${t}<small style="display:block">${d}</small></b>›</a>`).join('')}<button class="row link" id="set">⚙ Настройки и резервная копия</button></div>`+palCard();
-  }else if(page==='stats'){
-    html=head('Аналитика','')+statsHTML();
-  }else if(page==='calendar'){
-    const [y,mo]=month.split('-').map(Number),days=new Date(y,mo,0).getDate(),offset=(new Date(y,mo-1,1).getDay()+6)%7,items=inMonth(month),s=metrics(items);
-    const cells=calGrid(month,true);
-    const picked=db.trades.filter(x=>x.date===selDay);
-    html=head(new Date(y,mo-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'}),'<button data-month="-1" aria-label="Прошлый месяц">‹</button><button data-month="1" aria-label="Следующий месяц">›</button>')
-    +`<p><span class="${cls(s.net)}"><b>${pct(s.net)}</b></span> · сделок: ${s.n} · винрейт ${s.wr}%</p><div class="card"><div class="cal wk">${cells}</div>${LEG}</div>`
-    +(selDay?`<h2>${day(selDay)}</h2><p><button data-type="trades" data-date="${selDay}" class="green">+ Сделка в этот день</button></p><div class="card">${list('trades',picked)}</div>`:'');
-  }else if(['journal','plan','notes','rules'].includes(page)){
-    const [k,title,label]={journal:['trades','Trading Journal','New Trade'],plan:['plans','План дня (Bias)','+ План дня'],notes:['notes','Notes','New Note'],rules:['rules','Правила','+ Правило']}[page];
-    html=head(title,add(k,label))+(k==='trades'?`<p><b>Всего сделок: ${m.n}</b> · <span class="up">прибыльных: ${db.trades.filter(x=>+x.ret>0).length}</span> · <span class="down">убыточных: ${db.trades.filter(x=>+x.ret<0).length}</span> · в ноль: ${db.trades.filter(x=>+x.ret===0).length}</p>`:'')+`<p><input id="q" type="search" placeholder="${{trades:'Поиск: пара, long, сетап…',plans:'Поиск по планам',notes:'Поиск по заметкам',rules:'Поиск по правилам'}[k]}" value="${esc(query)}" style="width:100%"></p><div class="card">${list(k,k==='rules'?byDate(db[k]):recent(db[k]))}</div>`;
-  }else{
-    const key={pairs:x=>x.pair.toUpperCase(),setups:x=>x.setup||'Без сетапа',months:x=>x.date.slice(0,7)}[page]||(x=>x.pair),g={};
-    db.trades.forEach(x=>(g[key(x)]=g[key(x)]||[]).push(x));
-    html=head('Analysis','')+`<div class="card">${Object.entries(g).sort().map(([k,a])=>{const s=metrics(a);return`<div class="row"><b class="name">${esc(k)}</b><small>${s.n} сделок, винрейт ${s.wr}%, PF ${s.pf}</small><span class="tag ${cls(s.net)}">${pct(s.net)}</span></div>`}).join('')||'<p class="mute">Нет сделок для анализа.</p>'}</div>`;
-  }
-  $('view').innerHTML=html+'<p>&nbsp;</p><button class="fab" data-type="'+({plan:'plans',notes:'notes',rules:'rules',accts:'accts'}[page]||'trades')+'" aria-label="Добавить">+</button>';
-  chart();filterRows();if(page==='calc')calcRun();
-}
-var period='all';
-function periodList(){const cut=period==='all'?'':new Date(Date.now()-(+period-1)*864e5).toLocaleDateString('sv');return byDate(db.trades).filter(x=>x.date>=cut)}
-function acctState(a){
-  const t=db.trades.filter(x=>x.account===a.pair&&x.date>=(a.date||'')),net=total(t),day=total(t.filter(x=>x.date===today())),n=v=>parseFloat(v);
-  return{t,net,day,dayLeft:n(a.ddd)>0?n(a.ddd)+day:null,totLeft:n(a.ddm)>0?n(a.ddm)+net:null,prog:n(a.tgt)>0?net/n(a.tgt)*100:null}}
-function acctCard(a){
-  const st=acctState(a),bal=parseFloat(a.bal)||0,usd=v=>bal?` · $${(bal*v/100).toFixed(0)}`:'';
-  const row=(label,left,lim)=>left===null?'':`<div class="row"><span class="name">${label}</span><b class="${left<lim*.25?'down':''}">${left.toFixed(2)}%${usd(left)}</b></div>`;
-  return`<button class="card acct" data-type="accts" data-id="${esc(a.id)}"><div class="title"><span>${esc(a.pair)} <small class="mute">${esc(a.type||'')}</small></span><span class="${cls(st.net)}">${pct(st.net)}${usd(st.net)}</span></div>${st.prog===null?'':`<div class="pbar"><i style="width:${Math.max(0,Math.min(100,st.prog))}%;background:var(--up)"></i></div><small class="mute">Цель ${a.tgt}%: выполнено ${Math.max(0,st.prog).toFixed(0)}%</small>`}${row('Осталось на сегодня',st.dayLeft,parseFloat(a.ddd))}${row('До лимита общей просадки',st.totLeft,parseFloat(a.ddm))}<small class="mute">Сделок на счёте: ${st.t.length}</small></button>`}
-function calcRun(){
-  const v=id=>parseFloat($(id).value.replace(',','.')),bal=v('cb'),rp=v('cr'),st=v('cs'),u=$('cu'),per=+u.value||v('cv');
-  $('cvw').hidden=+u.value!==0;try{localStorage.setItem('tj-bal',$('cb').value)}catch(e){}
-  if(!(bal>0&&rp>0&&st>0&&per>0)){$('cres').innerHTML='<span class="mute">Заполните баланс, риск и стоп.</span>';return}
-  const usd=bal*rp/100,lot=Math.floor(usd/(st*per)*100)/100,real=lot*st*per,pair=u.selectedOptions[0].dataset.p||'';
-  $('cres').innerHTML=lot<0.01?`<b class="down">Минимальный лот 0.01 уже превышает риск</b>`:`<div class="mute">Риск в долларах: $${usd.toFixed(2)}</div><div class="big">${lot.toFixed(2)} лот</div><div class="mute">Реальный риск на этом лоте: $${real.toFixed(2)}</div><button class="green" data-type="trades" data-pair="${pair}" data-risk="${rp}">Создать черновик сделки</button>`}
-$('view').addEventListener('input',e=>{if(/^c[brsuv]$/.test(e.target.id))calcRun()});
-$('view').addEventListener('change',e=>{if(e.target.id==='cu')calcRun()});
-var preset=null;
-var month=new Date().toLocaleDateString('sv').slice(0,7),selDay='',query='',preDate='';
-function today(){return new Date().toLocaleDateString('sv')}
-function inMonth(k){return db.trades.filter(x=>x.date.startsWith(k))}
-function streak(){const a=byDate(db.trades).reverse().filter(x=>+x.ret!==0);if(!a.length)return'—';const win=+a[0].ret>0;let n=0;while(a[n]&&(+a[n].ret>0)===win)n++;return n+(win?' в плюс':' в минус')}
-function risk(list=db.trades){
-  let eq=0,peak=0,dd=0,run=0,worst=0;const rs=[];
-  byDate(list).forEach(t=>{const v=+t.ret||0;eq+=v;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);
-    if(v<0)worst=Math.max(worst,++run);else if(v>0)run=0;
-    const r=parseFloat(String(t.risk||t.note?.match(/Ризик, %: ([\d.,]+)/)?.[1]||'').replace(',','.'));if(r>0)rs.push(v/r)});
-  const avg=rs.length?rs.reduce((a,b)=>a+b,0)/rs.length:null;
-  return[['MAX DRAWDOWN',dd?'-'+dd.toFixed(2)+'%':'0%',dd?'down':''],['AVERAGE R',avg===null?'—':(avg>0?'+':'')+avg.toFixed(2)+'R',cls(avg)]];
-}
-var F={};
-function statsHTML(){
-  const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isNaN(n)?null:n};
-  const risk=t=>num(t.risk||t.note?.match(/Ризик, %: ([\d.,]+)/)?.[1]),R=t=>risk(t)>0?t.ret/risk(t):null;
-  const mean=a=>{a=a.filter(v=>v!==null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
-  const fm=(v,u='',sg=true)=>v===null?'N/A':(sg&&v>0?'+':'')+(+v).toFixed(2)+u;
-  const val={pair:t=>t.pair.toUpperCase(),session:t=>t.session,setup:t=>t.setup,dir:t=>t.dir,market:t=>t.market,plan:t=>t.plan,risk:t=>risk(t)===null?'':String(risk(t)),result:t=>+t.ret>0?'Прибыль':+t.ret<0?'Убыток':'Б/у'};
-  const names={pair:'Инструмент',session:'Сессия',setup:'Сетап',dir:'Позиция',market:'Рынок',plan:'По плану',risk:'Риск, %',result:'Исход'};
-  const a=byDate(db.trades).filter(t=>(!F.from||t.date>=F.from)&&(!F.to||t.date<=F.to)&&Object.keys(val).every(k=>!F[k]||val[k](t)===F[k]));
-  const stat=x=>{const m=metrics(x);let eq=0,peak=0,dd=0,w=0,l=0,mw=0,ml=0;x.forEach(t=>{eq+=+t.ret||0;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);if(+t.ret>0){mw=Math.max(mw,++w);l=0}else if(+t.ret<0){ml=Math.max(ml,++l);w=0}});return{...m,dd,mw,ml,r:mean(x.map(R)),exp:mean(x.map(t=>+t.ret)),pfv:x.length?m.pf:'N/A'}};
-  const m=stat(a),wins=a.filter(t=>+t.ret>0),losses=a.filter(t=>+t.ret<0),none=!a.length;
-  const cards=[['Сделок',m.n,'Все сделки по фильтрам'],['Доходность',none?'N/A':fm(m.net,'%'),'Сумма результатов сделок в %'],['Win Rate',none?'N/A':m.wr+'%','Прибыльные / все. Б/у не считается прибылью'],['Profit Factor',m.pfv,'Сумма прибыльных % / сумма убыточных %'],
-  ['Expectancy',fm(m.exp,'%')+' · '+fm(m.r,'R'),'Средний результат одной сделки'],['Average R',fm(m.r,'R'),'Результат / риск, только где указан риск'],['Средняя прибыль',fm(mean(wins.map(t=>+t.ret)),'%'),'Среднее по прибыльным'],['Средний убыток',fm(mean(losses.map(t=>+t.ret)),'%'),'Среднее по убыточным'],
-  ['Max Drawdown',none?'N/A':fm(m.dd,'%',false),'Самое большое падение капитала от пика'],['Recovery Factor',m.dd?fm(m.net/m.dd):'N/A','Доходность / максимальная просадка'],['Лучшая сделка',none?'N/A':fm(Math.max(...a.map(t=>+t.ret)),'%'),'Максимальный результат'],['Худшая сделка',none?'N/A':fm(Math.min(...a.map(t=>+t.ret)),'%'),'Минимальный результат'],['Серия побед',m.mw,'Самая длинная подряд, б/у не прерывает'],['Серия убытков',m.ml,'Самая длинная подряд, б/у не прерывает']];
-  const table=(title,key)=>{const g={};a.forEach(t=>{const k=key(t);if(k)(g[k]=g[k]||[]).push(t)});const rows=Object.entries(g).map(([k,x])=>[k,stat(x),mean(x.map(risk))]).sort((x,y)=>y[1].net-x[1].net),max=Math.max(1,...rows.map(r=>Math.abs(r[1].net)));
-    return`<h2>${title}</h2><div class="card sx">${rows.length?`<table><tr>${['','Сделок','Win','Доход','Avg R','PF','Exp','DD','Ср. риск'].map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(([k,v,rk])=>`<tr><td><b>${esc(k)}</b><i style="width:${Math.abs(v.net)/max*100}%;background:var(--${v.net<0?'down':'up'})"></i></td><td>${v.n}</td><td>${v.wr}%</td><td class="${cls(v.net)}">${fm(v.net,'%')}</td><td>${fm(v.r,'R')}</td><td>${v.pf}</td><td>${fm(v.exp,'%')}</td><td>${fm(v.dd,'%',false)}</td><td>${fm(rk,'%',false)}</td></tr>`).join('')}</table>`:'<span class="mute">N/A: нет данных</span>'}</div>`};
-  const line=(t,x)=>`<div class="row"><b class="name">${t}</b><span>${x}</span></div>`,f=(x,k)=>mean(x.map(t=>num(t[k])));
-  const viol=t=>t.plan==='Нет'||t.riskok==='Нет'||t.setupok==='Нет'||t.movedsl==='Да'||t.early==='Да'||t.emotion==='Да',marked=a.filter(t=>['plan','riskok','setupok','movedsl','early','emotion'].some(k=>t[k]));
-  const dur=a.map(t=>num(t.duration)).filter(v=>v!==null),days=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
-  const sel=Object.keys(val).map(k=>`<label>${names[k]}<select data-f="${k}"><option value="">Все</option>${[...new Set([...db.trades.map(val[k]),F[k]].filter(Boolean))].map(v=>`<option${F[k]===v?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`).join('');
-  return`<details class="card flt"${Object.values(F).some(Boolean)?' open':''}><summary>Фильтры · сделок: ${a.length}</summary><div class="pair2"><label>С даты<input type="date" data-f="from" value="${F.from||''}"></label><label>По дату<input type="date" data-f="to" value="${F.to||''}"></label>${sel}</div><button data-reset>Сбросить фильтры</button></details>
-  <div class="stats" style="margin-top:12px">${cards.map(([t,v,h])=>`<details class="card"><summary><span>${t} ⓘ</span><b>${v}</b></summary><small class="mute">${h}</small></details>`).join('')}</div>`
-  +table('Сессии',val.session)+table('Сетапы',val.setup)+table('Инструменты',val.pair)+table('Дни недели',t=>days[new Date(t.date+'T12:00').getDay()])+table('Условия рынка',val.market)
-  +table('Торговый план',t=>t.plan&&(t.plan==='Да'?'По плану':'Против плана'))+table('Чек-лист (из 4)',t=>CK.some(k=>t[k])?CK.filter(k=>t[k]==='Да').length+'/4':'')+table('Эмоции',t=>t.mood)+table('Месяцы',t=>t.date.slice(0,7))
-  +`<h2>Дисциплина, MAE/MFE, время</h2><div class="card">${line('Сделки с нарушениями',marked.length?Math.round(marked.filter(viol).length/marked.length*100)+'%':'N/A')}${line('MAE: прибыльные / убыточные',fm(f(wins,'mae'),'R',false)+' / '+fm(f(losses,'mae'),'R',false))}${line('MFE: прибыльные / убыточные',fm(f(wins,'mfe'),'R',false)+' / '+fm(f(losses,'mfe'),'R',false))}${line('Удержание: среднее',fm(mean(dur),' мин',false))}${line('Самая короткая / длинная',dur.length?Math.min(...dur)+' / '+Math.max(...dur)+' мин':'N/A')}${line('Прибыльные / убыточные',fm(f(wins,'duration'),' мин',false)+' / '+fm(f(losses,'duration'),' мин',false))}</div>`;
-}
-$('view').addEventListener('change',e=>{const k=e.target.dataset.f;if(k){F[k]=e.target.value;render()}});
-$('view').addEventListener('click',e=>{if(e.target.closest('[data-reset]')){F={};render()}});
-const PAL={ice:['Ice','#18e884','#f0506e','#060606','#0e0e0f','#1f1f22'],blue:['Blue','#3da5ff','#ff5d73','#04070f','#0b1220','#1a2640'],violet:['Violet','#b388ff','#ff6b9a','#08060d','#130f1d','#2a2140'],gold:['Gold','#ffcf4a','#ff6b57','#090806','#15120b','#2e2818'],aqua:['Aqua','#19e3c1','#ff5c8a','#03090a','#0a1415','#17292b'],mono:['Mono','#ffffff','#8d8d94','#000000','#111111','#262626']};
-function applyPal(){
-  let k='ice',acc='';try{k=localStorage.getItem('tj-pal')||'ice';acc=localStorage.getItem('tj-acc')||''}catch(e){}
-  const c=PAL[k]||PAL.ice;let el=$('palstyle');if(!el){el=document.createElement('style');el.id='palstyle';document.head.append(el)}
-  el.textContent=`:root:not([data-theme=light]){--up:${acc||c[1]};--down:${c[2]};--bg:${c[3]};--card:${c[4]};--line:${c[5]}}`}
-function palCard(){let k='ice',acc='#18e884';try{k=localStorage.getItem('tj-pal')||'ice';acc=localStorage.getItem('tj-acc')||PAL[k]?.[1]||acc}catch(e){}
-  return`<h2>Цвета</h2><div class="card"><div class="swatches">${Object.entries(PAL).map(([id,c])=>`<button data-pal="${id}" class="sw${id===k?' on':''}" style="background:linear-gradient(135deg,${c[3]} 50%,${c[1]} 50%)"><small>${c[0]}</small></button>`).join('')}</div><label class="mute" style="display:flex;align-items:center;gap:10px;margin-top:12px">Свой акцентный цвет<input type="color" id="acc" value="${acc}" style="width:56px;height:40px;padding:2px"></label></div>`}
-$('view').addEventListener('input',e=>{if(e.target.id==='acc'){try{localStorage.setItem('tj-acc',e.target.value)}catch(err){}applyPal()}});
-const CK=['htf','liq','bos','riskok'];
-function CHK(x){return CK.some(k=>x[k])?'✓'+CK.filter(k=>x[k]==='Да').length+'/4':''}
-const LEG='<p class="mute legend">В клетке: <b>результат дня в %</b> и число сделок («сд.»). Колонка «Нед»: <b>итог недели в %</b>. Зелёный — плюс, красный — минус. Доллары журнал не хранит, только проценты.</p>';
-function calGrid(mk,pick){
-  const [y,mo]=mk.split('-').map(Number),n=new Date(y,mo,0).getDate(),off=(new Date(y,mo-1,1).getDay()+6)%7,items=inMonth(mk);
-  let c=['Пн','Вт','Ср','Чт','Пт','Сб','Вс','Нед'].map(d=>`<small class="mute">${d}</small>`).join('')+'<span></span>'.repeat(off),cnt=off,wk=[];
-  const flush=()=>{const v=total(wk);c+=wk.length?`<span class="wsum ${cls(v)}">${v>0?'+':''}${+v.toFixed(1)}%</span>`:'<span></span>';wk=[]};
-  for(let d=1;d<=n;d++){const date=mk+'-'+String(d).padStart(2,'0'),a=items.filter(x=>x.date===date),v=total(a),k=Math.min(1,Math.abs(v)/5);wk.push(...a);
-    c+=`<button data-${pick?'day':'goday'}="${date}" class="${date===today()?'today ':''}${pick&&date===selDay?'sel':''}"${a.length?` style="background:color-mix(in srgb,var(--${v<0?'down':'up'}) ${Math.round(18+k*50)}%,transparent)"`:''}>${d}${a.length?`<b>${v>0?'+':''}${+v.toFixed(1)}%</b><em>${a.length} сд.</em>`:''}</button>`;
-    if(++cnt%7===0)flush()}
-  if(cnt%7){c+='<span></span>'.repeat(7-cnt%7);flush()}
-  return c}
-function miniCal(mk){return`<div class="cal mini-cal wk">${calGrid(mk,false)}</div>${LEG}`}
-function filterRows(){if($('q'))document.querySelectorAll('.row[data-s]').forEach(r=>r.style.display=r.dataset.s.includes(query.toLowerCase())?'':'none')}
-$('view').oninput=e=>{if(e.target.id==='q'){query=e.target.value;filterRows()}};
-document.onclick=e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.month){const [y,m]=month.split('-').map(Number);month=new Date(y,m-1+Number(b.dataset.month),1).toLocaleDateString('sv').slice(0,7);selDay='';render()}
-  else if(b.dataset.day){selDay=b.dataset.day;render()}
-  else if(b.dataset.goday){selDay=b.dataset.goday;month=selDay.slice(0,7);location.hash='calendar'}
-  else if(b.dataset.period){period=b.dataset.period;render()}
-  else if(b.dataset.type){preDate=b.dataset.date||'';preset=b.dataset.pair||b.dataset.risk?{pair:b.dataset.pair,risk:b.dataset.risk}:null;openForm(b.dataset.type,b.dataset.id);preDate='';preset=null}
-  else if('close' in b.dataset)$('dlg').close();
-  else if(b.id==='set')settings();
-  else if(b.id==='pal')location.hash='more';
-  else if(b.dataset.pal){try{localStorage.setItem('tj-pal',b.dataset.pal);localStorage.removeItem('tj-acc')}catch(e){}applyPal();render()}
-  else if(b.id==='theme'){db.theme=db.theme==='dark'?'light':'dark';save();render()}};
-function parseCSV(s){const rows=[[]];let cell='',q=false;s=s.replace(/^\uFEFF/,'');
-  for(let i=0;i<s.length;i++){const c=s[i];
-    if(q){if(c!=='"')cell+=c;else if(s[i+1]==='"'){cell+=c;i++}else q=false}
-    else if(c==='"')q=true;
-    else if(c===','){rows.at(-1).push(cell);cell=''}
-    else if(c==='\n'){rows.at(-1).push(cell);cell='';rows.push([])}
-    else if(c!=='\r')cell+=c}
-  rows.at(-1).push(cell);return rows}
-function isoDate(s){
-  const out=(y,m,d)=>`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-  let m;
-  if(m=s.match(/(\d{4})-(\d\d)-(\d\d)/))return m[0];
-  if(m=s.match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/))return out(m[3],m[2],m[1]);
-  if(m=s.match(/(\d{1,2})\s+([а-яіїє]+)\s+(\d{4})/i)){const names=[['янв','січ'],['фев','лют'],['мар','бер'],['апр','кві'],['ма','тра'],['июн','чер'],['июл','лип'],['авг','сер'],['сен','вер'],['окт','жов'],['ноя','лис'],['дек','гру']];const i=names.findIndex(n=>n.some(p=>m[2].toLowerCase().startsWith(p)));return i<0?'':out(m[3],i+1,m[1])}
-  m=s.match(/[A-Za-z]+ \d{1,2}, \d{4}/);const d=new Date(m?m[0]:NaN);
-  return isNaN(d)?'':d.toLocaleDateString('sv')}
-$('view').onchange=async e=>{if(e.target.id!=='csv'||!e.target.files[0])return;
-  const file=e.target.files[0];let files=null,text='';
-  try{
-    if(/\.zip$/i.test(file.name)){files=await unzip(file);
-      for(const n of Object.keys(files).filter(n=>/\.csv$/i.test(n)).sort((a,b)=>/_all\.csv$/i.test(b)-/_all\.csv$/i.test(a))){const s=await files[n].async('string');if(s.includes('Дата, час')){text=s;break}}}
-    else text=await file.text();
-  }catch(err){alertBox('Не удалось открыть архив. Проверьте интернет и выберите ZIP из Notion ещё раз.');return}
-  const [head,...rows]=parseCSV(text),col=n=>head.findIndex(h=>h.trim()===n);
-  if(col('Дата, час')<0||col('Прибуток')<0){alertBox('Не нашёл колонки «Дата, час» и «Прибуток». Выберите CSV вашей таблицы «Журнал».');return}
-  let added=0,noProfit=0;const skipped=[];
-  rows.filter(r=>r.some(c=>c.trim())).forEach((r,i)=>{
-    const get=n=>(r[col(n)]||'').trim(),date=isoDate(get('Дата, час')),raw=parseFloat(get('Прибуток').replace(/[^\d,.\-−]/g,'').replace('−','-').replace(',','.')),ret=isNaN(raw)?0:raw;
-    if(!date){skipped.push(`№${get('№')||'?'} (дата: «${get('Дата, час')||'пусто'}»)`);return}
-    if(isNaN(raw))noProfit++;
-    const id='n'+(get('№')||i)+'-'+date,old=db.trades.find(t=>t.id===id);
-    const note=['RR','Win rate','Ризик, %','За планом','Примітки'].filter(get).map(n=>n+': '+get(n)).join('\n')+(isNaN(raw)?'\nПрибуток не заполнен':'');
-    db.trades=db.trades.filter(t=>t.id!==id).concat({id,date,pair:get('Інструмент')||'—',ret:String(ret),note,dir:old?old.dir:'',setup:old?old.setup:'',account:old?old.account:''});added++});
-  const photoInfo=files?await zipPhotos(files).catch(()=>' Фото перенести не удалось.'):'';
-  save();render();alertBox(`Перенесено сделок: ${added}. Без прибыли (записаны как 0): ${noProfit}. Не перенесены из-за даты: ${skipped.length?skipped.slice(0,5).join(', '):0}.${photoInfo}`)};
-async function unzip(blob,out={}){
-  if(!window.JSZip)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.append(s)});
-  const z=await JSZip.loadAsync(blob);
-  for(const [n,f] of Object.entries(z.files)){if(f.dir)continue;if(/\.zip$/i.test(n))await unzip(await f.async('blob'),out);else out[n]=f}
-  return out}
-async function zipPhotos(files){
-  let count=0,failed=0;
-  for(const [name,f] of Object.entries(files)){
-    if(!/\.md$/i.test(name))continue;
-    const md=await f.async('string'),field=re=>(md.match(re)?.[1]||'').trim();
-    const id='n'+(field(/^№: (.*)$/m)||field(/^# (.*)$/m))+'-'+isoDate(field(/^Дата, час: (.*)$/m));
-    if(!db.trades.some(t=>t.id===id))continue;
-    const dir=name.slice(0,name.lastIndexOf('/')+1);
-    const links=[...md.matchAll(/!\[[^\n]*?\]\(([^\n]+?\.(?:png|jpe?g|webp|gif))\)/gi)].map(m=>m[1]);
-    for(const line of md.split('\n'))if(/^[^!#\[]+: .*\.(png|jpe?g|webp|gif)/i.test(line))links.push(...line.slice(line.indexOf(': ')+2).trim().split(', '));
-    const found=[];
-    for(const link of new Set(links)){try{const img=files[dir+decodeURIComponent(link)];if(img)found.push(await shrink(await img.async('blob')))}catch(e){failed++}}
-    if(!found.length)continue;
-    const old=await photos('readonly',s=>s.get(id))||[],all=[...new Set([...old,...found])];
-    await photos('readwrite',s=>s.put(all,id));count+=all.length-old.length}
-  return ` Добавлено фото: ${count}.`+(failed?` Не удалось прочитать: ${failed}.`:'')}
-const idb=new Promise((ok,no)=>{const r=indexedDB.open('tj-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-idb.catch(()=>{});
-const photos=(mode,fn)=>idb.then(d=>new Promise((ok,no)=>{const t=d.transaction('p',mode),q=fn(t.objectStore('p'));t.oncomplete=()=>ok(q.result);t.onabort=()=>no(t.error)}));
-async function shrink(file){const b=await createImageBitmap(file),k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)}
-function calcBlock(item){
-  const f=$('dlg').querySelector('form').elements;
-  const num=v=>parseFloat(String(v??'').replace(',','.'));
-  const risk=num(item.risk||item.note?.match(/Ризик, %: ([\d.,]+)/)?.[1]),rr=num(item.rr||item.note?.match(/RR: ([\d.,]+)/)?.[1]);
-  if(!isNaN(risk)){const v=String(risk);if(![...f.risk.options].some(o=>o.value===v))f.risk.add(new Option(v));f.risk.value=v}
-  if(!isNaN(rr))f.rr.value=rr;
-  if(!item.outcome&&item.ret!==undefined)f.outcome.value=+item.ret>0?'Прибыль':+item.ret<0?'Убыток':'Безубыток';
-  const calc=()=>{
-    if(!f.outcome.value)f.outcome.value='Прибыль';
-    const r=num(f.risk.value),k=num(f.rr.value),o=f.outcome.value;
-    const v=o==='Безубыток'?0:o==='Убыток'?-r:r*k;
-    f.ret.value=isNaN(v)?'':+v.toFixed(2)};
-  f.risk.onchange=f.outcome.onchange=f.rr.oninput=calc;
-}
-function styleTrade(){
-  const form=$('dlg').querySelector('form'),f=form.elements,bar=$('dlg').querySelector('.bar');form.className='trade';
-  const el=(tag,cls,...kids)=>{const d=document.createElement(tag);d.className=cls;d.append(...kids);return d};
-  const wrap=(n,text)=>{const l=f[n].closest('label');if(text)l.firstChild.textContent=text;return l};
-  const title=t=>el('h3','',t);
-  wrap('ret').classList.add('result');
-  bar.querySelector('h2').textContent=$('del')?'Сделка':'Новая сделка';
-  const back=el('button','','‹');back.type='button';back.dataset.close='';back.setAttribute('aria-label','Назад');bar.prepend(back);
-  const list=el('datalist','');list.id='pairlist';
-  new Set([...db.trades.map(t=>t.pair),'XAUUSD','GBPUSD','EURUSD']).forEach(p=>list.append(new Option(p)));
-  f.pair.setAttribute('list','pairlist');
-  const al=el('datalist','');al.id='acctlist';db.accts.forEach(a=>al.append(new Option(a.pair)));list.append(al);f.account.setAttribute('list','acctlist');
-  f.outcome.style.display='none';
-  const chips=el('div','chips');
-  [['Прибыль','↗ Прибыль','up'],['Убыток','↘ Убыток','down'],['Безубыток','⊖ Б/у','']].forEach(([v,t,c])=>{const x=el('button','',t);x.type='button';x.dataset.v=v;x.dataset.c=c;
-    x.onclick=()=>{f.outcome.value=v;f.outcome.dispatchEvent(new Event('change',{bubbles:true}))};chips.append(x)});
-  const spark=el('div','spark');
-  const extra=el('details','sec',el('summary','','Дополнительная информация'),wrap('note'),wrap('setup'),wrap('account'),el('div','pair2',...['htf','liq','bos','riskok','mood','sl','tp','time','duration','mae','mfe','market','plan','setupok','movedsl','early','emotion'].map(n=>wrap(n))));
-  const cancel=form.querySelector(':scope > button[data-close]'),ok=form.querySelector(':scope > .green'),del=$('del');
-  ok.textContent='✓ Сохранить сделку';
-  const shots=form.querySelector('#shots');
-  form.replaceChildren(list,
-    el('div','sec hero',el('small','mute','Результат сделки'),el('div','top',wrap('ret',' '),spark),chips,f.outcome),
-    el('div','pair2',el('div','sec',wrap('pair','Инструмент')),el('div','sec',wrap('dir','Направление'))),
-    el('div','sec',title('Параметры сделки'),el('div','pair2',wrap('risk','Риск'),wrap('rr','Risk / Reward'),wrap('date','Дата'),wrap('session','Торговая сессия'))),
-    el('div','sec',title('Скриншоты сделки'),shots,el('small','mute','Можно добавить несколько изображений в каждый блок')),
-    extra,el('div','acts',cancel,ok));
-  if(del)form.append(del);
-  const draw=()=>{
-    chips.querySelectorAll('button').forEach(x=>x.className=f.outcome.value===x.dataset.v?'on '+x.dataset.c:'');
-    const v=+f.ret.value||0;f.ret.className=cls(v);
-    let sum=0;const pts=[0,...byDate(db.trades).slice(-10).map(t=>sum+=+t.ret||0),sum+v],min=Math.min(...pts),range=Math.max(...pts)-min||1;
-    const xy=pts.map((n,i)=>`${i*100/(pts.length-1)},${46-(n-min)/range*42}`).join(' ');
-    spark.innerHTML=`<svg viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true"><polyline points="${xy}" fill="none" stroke="var(--${v<0?'down':'up'})" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`};
-  form.addEventListener('input',draw);form.addEventListener('change',draw);draw();
-  decorate(form);
-}
-const ICON={up:'<path d="M7 17L17 7M9 7h8v8"/>',down:'<path d="M7 7l10 10M17 9v8H9"/>',trend:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
-cal:'<path d="M4 6h16v15H4zM4 11h16M8 3v5M16 3v5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',chev:'<path d="M6 9l6 6 6-6"/>',
-img:'<path d="M21 12V5H3v14h10M3 16l5-5 6 6M18 15v6M15 18h6"/><circle cx="15" cy="9" r="1.5"/>',doc:'<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500v.1"/>',
-gold:'<path fill="#e8b33c" stroke="#8a6412" d="M2 20l2-6h6l2 6zM12 20l2-6h6l2 6zM7 13l2-6h6l2 6z"/>',fx:'<circle cx="12" cy="12" r="9"/><path d="M8 10h9l-3-3M16 14H7l3 3"/>'};
-const icon=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
-function decorate(form){
-  const f=form.elements;
-  const field=(name,left,right)=>{const c=f[name],box=document.createElement('span');box.className='field';c.before(box);box.innerHTML=`<i>${left||''}</i>`;box.append(c);box.insertAdjacentHTML('beforeend',right||'');return box};
-  [...f.risk.options].forEach(o=>{const v=o.value;o.value=v;o.textContent=v?v+'%':'—'});
-  [...f.dir.options,...f.session.options].forEach(o=>{if(!o.value){o.value='';o.textContent='—'}});
-  const pair=field('pair',' ',icon('chev')),dir=field('dir',' ',icon('chev'));
-  field('risk','',icon('chev'));field('rr','1:');field('session',icon('clock'),icon('chev'));
-  const date=field('date',icon('cal'),'<b></b>'+icon('chev'));date.classList.add('over');
-  f.date.onclick=()=>{try{f.date.showPicker()}catch(e){}};
-  const ret=field('ret','','<b></b>');ret.classList.add('over','resv');ret.insertAdjacentHTML('afterend','<span class="trend"></span>');
-  const small=form.querySelector('.hero>small');
-  small.innerHTML=`Результат сделки <button type="button" class="info" aria-label="Как считается">${icon('info')}</button><span hidden> Риск × RR. Нажмите на цифру, чтобы поправить.</span>`;
-  small.querySelector('button').onclick=()=>{const t=small.querySelector('span');t.hidden=!t.hidden};
-  form.querySelectorAll('h3').forEach(h=>{if(h.textContent==='Скриншоты сделки')h.innerHTML=icon('img')+h.textContent});
-  form.querySelector('details.sec summary').innerHTML=`${icon('doc')}<span>Дополнительная информация<small>Комментарий, сетап, SL/TP, заметки…</small></span>${icon('chev')}`;
-  const paint=()=>{
-    const v=+f.ret.value||0,p=f.pair.value.toUpperCase();
-    ret.querySelector('b').textContent=(v>0?'+':'')+v.toFixed(2)+'%';ret.querySelector('b').className=cls(v)||'up';
-    form.querySelector('.trend').innerHTML=icon(v<0?'down':'trend',v<0?'down':'up');
-    pair.querySelector('i').innerHTML=icon(p.startsWith('XAU')?'gold':'fx');
-    dir.querySelector('i').innerHTML=f.dir.value?icon(f.dir.value==='Short'?'down':'up',f.dir.value==='Short'?'down':'up'):'';
-    date.querySelector('b').textContent=f.date.value?new Date(f.date.value+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'—';
-    const sv=form.querySelector('.spark svg'),line=sv.querySelector('polyline'),pts=line.getAttribute('points'),col=line.getAttribute('stroke');
-    sv.insertAdjacentHTML('afterbegin',`<defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><polygon points="0,50 ${pts} 100,50" fill="url(#sg)"/>`);
-    sv.insertAdjacentHTML('beforeend',pts.split(' ').map(q=>`<path d="M${q}h.01" stroke="${col}" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join(''))};
-  form.addEventListener('input',paint);form.addEventListener('change',paint);paint();
-}
-function photoBlock(id){
-  const form=$('dlg').querySelector('form'),TFS=['Вход','Выход','D1','H4','H1','M15','M5','M1','Другое'];
-  form.querySelector('.green').insertAdjacentHTML('beforebegin','<div id="shots"></div>');
-  const box=form.querySelector('#shots');let pics=[],changed=false;
-  const tfOf=p=>decodeURIComponent(p.split('#tf=')[1]||'')||'Другое';
-  let open=false;
-  const tile=t=>{const n=pics.filter(p=>tfOf(p)===t).length,main=t==='Вход'||t==='Выход';
-    return`<label class="tf${main?' main':''}${n?' has':''}">${main?icon('img'):''}<b>${t}</b><span>${n?n+' фото':t==='Вход'?'Скрин графика при открытии':t==='Выход'?'Скрин закрытия позиции':'+'}</span><input type="file" accept="image/*" multiple data-tf="${t}" style="display:none"></label>`};
-  const draw=()=>{const was=box.querySelector('details');if(was)open=was.open;
-    box.innerHTML=`<div class="tfs two-up">${TFS.slice(0,2).map(tile).join('')}</div><details class="more"${open?' open':''}><summary>Ещё фото: D1, H4, M15…</summary><div class="tfs">${TFS.slice(2).map(tile).join('')}</div></details>`
-    +TFS.map(t=>{const own=pics.map((p,i)=>[p,i]).filter(([p])=>tfOf(p)===t);return own.length?`<h4>${t}</h4>`+own.map(([p,i])=>`<div class="shot"><img src="${esc(p)}" loading="lazy" decoding="async" alt="График ${t}"><button type="button" data-rm="${i}" aria-label="Убрать фото">✕</button></div>`).join(''):''}).join('')};
-  draw();
-  let ready=id?getPics(id).then(p=>{pics=p;draw()}).catch(()=>{box.textContent='Не удалось открыть сохранённые фото.'}):Promise.resolve();
-  const add=(files,tf)=>{ready=ready.then(async()=>{for(const f of files){pics.push(await shrink(f)+'#tf='+encodeURIComponent(tf));changed=true}draw()}).catch(()=>alertBox('Не получилось прочитать фото. Попробуйте PNG или JPG.'))};
-  box.onchange=e=>{if(e.target.dataset.tf)add([...e.target.files],e.target.dataset.tf)};
-  form.onpaste=e=>{const f=[...e.clipboardData.files].filter(f=>f.type.startsWith('image/'));if(f.length){e.preventDefault();add(f,'Другое')}};
-  box.onclick=e=>{if(e.target.dataset.rm){pics.splice(+e.target.dataset.rm,1);changed=true;draw()}};
-  return tradeId=>ready.then(()=>changed&&setPics(tradeId,pics)).catch(()=>alertBox('Фото не сохранились: браузер не дал записать.'));
-}
-let cdb=null,uid='',assets=null,ready=false,remote={},inflight=0,last=null,queue=Promise.resolve();
-const TYPES=['trades','plans','notes','rules','accts'];
-const status=t=>$('sync').textContent=t;
-const flag=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v?localStorage.setItem(k,'1'):localStorage.removeItem(k)}catch(e){}};
-const keyOf=(t,id)=>(t+'.'+id).replace(/[^\w.-]/g,'_');
-function local(){const o={};TYPES.forEach(t=>db[t].forEach(x=>o[keyOf(t,x.id)]={type:t,json:JSON.stringify(x)}));if(db.name!=='Trader')o.settings={type:'name',json:JSON.stringify(db.name)};return o}
-function write(fn){inflight++;flag('tj-pending',1);status('сохраняю…');
-  queue=queue.then(fn).catch(()=>{ready=false;status('⚠ не синхронизировано, обновите страницу')}).finally(()=>{
-    if(--inflight||!ready)return;flag('tj-pending',0);status('✓ синхронизировано');if(last){const s=last;last=null;apply(s)}})}
-function push(){
-  if(!ready){flag('tj-pending',1);return}
-  const now=local(),path=k=>cdb.doc(`data/users/${uid}/${k}`);
-  for(const k in now)if(remote[k]!==now[k].json){remote[k]=now[k].json;write(()=>path(k).set(now[k]))}
-  for(const k in remote)if(!now[k]){delete remote[k];write(()=>path(k).delete())}
-}
-function apply(snap){
-  if(inflight){last=snap;return}
-  const first=!ready;if(first&&snap.metadata.fromCache)return;
-  const cloud={};snap.docs.forEach(d=>{const v=d.data();cloud[v.type==='name'?'settings':keyOf(v.type,JSON.parse(v.json).id)]={type:v.type,json:v.json}});
-  const before=JSON.stringify(db),pending=flag('tj-pending'),merge=first&&(pending||!flag('tj-synced')),mine=local();
-  const all=!merge?cloud:pending?{...cloud,...mine}:{...mine,...cloud};
-  TYPES.forEach(t=>db[t]=Object.values(all).filter(v=>v.type===t).map(v=>JSON.parse(v.json)));
-  if(all.settings)db.name=JSON.parse(all.settings.json);
-  remote=Object.fromEntries(Object.entries(cloud).map(([k,v])=>[k,v.json]));
-  ready=true;status('✓ синхронизировано');flag('tj-synced',1);
-  if(merge){flag('tj-pending',0);push()}
-  try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
-  if(first||JSON.stringify(db)!==before)render();if(first)movePhotos();
-}
-async function getPics(id){const t=db.trades.find(x=>x.id===id);return t?.photos?[...t.photos]:[...(await photos('readonly',s=>s.get(id))||[])]}
-async function setPics(id,pics){
-  if(!assets)return photos('readwrite',s=>s.put(pics,id));
-  const urls=[];
-  for(const full of pics){
-    const [p,tag]=full.split('#');
-    if(!p.startsWith('data:')){urls.push(full);continue}
-    const bytes=Uint8Array.from(atob(p.split(',')[1]),c=>c.charCodeAt(0));
-    urls.push((await assets.upload(new Blob([bytes],{type:'image/jpeg'}))).url+(tag?'#'+tag:''))}
-  const t=db.trades.find(x=>x.id===id);if(t){t.photos=urls;save()}
-}
-async function movePhotos(){
-  if(!assets)return;
-  try{for(const {id,photos:done} of [...db.trades]){if(done)continue;const p=await photos('readonly',s=>s.get(id));if(p?.length)await setPics(id,p)}}
-  catch(e){status('⚠ часть фото не загрузилась, обновите страницу')}
-}
-(async()=>{
-  if(!window.claude)return;
-  const [d,user,a]=await Promise.all(['db','user','assets'].map(n=>claude.use(n)));
-  if(!d||!user)return;
-  cdb=d;assets=a;uid=await user.id();status('загружаю…');
-  cdb.collection('data/users/'+uid).onSnapshot(apply,()=>{ready=false;status('⚠ нет синхронизации, обновите страницу')});
-})().catch(()=>status('⚠ нет синхронизации'));
-const Z=$('zoom'),stage=Z.querySelector('.stage'),zi=Z.querySelector('img'),touches=new Map();
-let zk=1,zx=0,zy=0,lastTap=0,moved=false;
-function zset(){if(zk<=1){zk=1;zx=zy=0}const mx=(zk-1)*stage.clientWidth/2,my=(zk-1)*stage.clientHeight/2;
-  zx=Math.max(-mx,Math.min(mx,zx));zy=Math.max(-my,Math.min(my,zy));zi.style.transform=`translate(${zx}px,${zy}px) scale(${zk})`}
-function zoomAt(k,cx=stage.clientWidth/2,cy=stage.clientHeight/2){k=Math.max(1,Math.min(6,k));const dx=cx-stage.clientWidth/2,dy=cy-stage.clientHeight/2;
-  zx=dx-(dx-zx)*k/zk;zy=dy-(dy-zy)*k/zk;zk=k;zset()}
-document.addEventListener('click',e=>{if(!e.target.matches('.shot img'))return;zi.src=e.target.src;touches.clear();zk=1;Z.showModal();zset()});
-Z.querySelector('.zbar').onclick=e=>{const a=e.target.dataset.z;if(a==='x')Z.close();else if(a==='in')zoomAt(zk*1.5);else if(a==='out')zoomAt(zk/1.5);else if(a==='fit')zoomAt(1)};
-Z.querySelector('.ztop').onclick=()=>Z.close();
-let startY=0;
-stage.onpointerdown=e=>{if(!touches.size)startY=e.clientY;stage.setPointerCapture(e.pointerId);if(!touches.size)moved=false;touches.set(e.pointerId,{x:e.clientX,y:e.clientY})};
-stage.onpointermove=e=>{const old=touches.get(e.pointerId);if(!old)return;const before=[...touches.values()];touches.set(e.pointerId,{x:e.clientX,y:e.clientY});const now=[...touches.values()];
-  if(Math.hypot(e.clientX-old.x,e.clientY-old.y)>2||now.length>1)moved=true;
-  if(now.length===1){zx+=e.clientX-old.x;zy+=e.clientY-old.y;zset();return}
-  const dist=a=>Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),mid=a=>[(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2],m0=mid(before),m1=mid(now);
-  zx+=m1[0]-m0[0];zy+=m1[1]-m0[1];zoomAt(zk*dist(now)/(dist(before)||1),...m1)};
-stage.onpointerup=e=>{touches.delete(e.pointerId);if(!touches.size&&zk===1&&e.clientY-startY>90){Z.close();return}if(moved||touches.size)return;const t=Date.now();if(t-lastTap<300){zoomAt(zk>1?1:3,e.clientX,e.clientY);lastTap=0}else lastTap=t};
-stage.onpointercancel=e=>touches.delete(e.pointerId);
-stage.onwheel=e=>{e.preventDefault();zoomAt(zk*(e.deltaY<0?1.15:1/1.15),e.clientX,e.clientY)};
-applyPal();
-onhashchange=()=>{query='';render();scrollTo(0,0)};let lastW=innerWidth;onresize=()=>{if(innerWidth!==lastW){lastW=innerWidth;chart()}};
-render();
-</script>
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">
+        <div class="brand-icon">IC</div>
+        <span class="brand-text">ICE JOURNAL</span>
+      </div>
+      <button class="brand-collapse" id="btnToggleSidebar" onclick="toggleSidebar()" title="Свернуть меню">«</button>
+    </div>
+
+    <button class="btn-add-trade" onclick="openTradeModal()" title="Add Trade">
+      <span class="btn-plus">+</span>
+      <span class="btn-label">Add Trade</span>
+    </button>
+
+    <ul class="nav-list">
+      <li class="nav-item active" onclick="switchTab('dashboard', this)" title="Dashboard">
+        <span class="nav-left">
+          <svg class="nav-svg" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="nav-txt">Dashboard</span>
+        </span>
+      </li>
+      <li class="nav-item" onclick="switchTab('trades', this)" title="Trade View">
+        <span class="nav-left">
+          <svg class="nav-svg" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          <span class="nav-txt">Trade View</span>
+        </span>
+      </li>
+      <li class="nav-item" onclick="switchTab('news', this)" title="News & Sessions">
+        <span class="nav-left">
+          <svg class="nav-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 0 1 0 18M12 3a14.5 14.5 0 0 0 0 18"/></svg>
+          <span class="nav-txt">News &amp; Sessions</span>
+        </span>
+      </li>
+      <li class="nav-item" onclick="switchTab('prop', this)" title="Счета и проп-лимиты">
+        <span class="nav-left">
+          <svg class="nav-svg" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+          <span class="nav-txt">Счета и проп-лимиты</span>
+        </span>
+      </li>
+      <li class="nav-item" onclick="switchTab('dayplan', this)" title="План дня">
+        <span class="nav-left">
+          <svg class="nav-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+          <span class="nav-txt">План дня</span>
+        </span>
+      </li>
+      <li class="nav-item" onclick="switchTab('rules', this)" title="Правила">
+        <span class="nav-left">
+          <svg class="nav-svg" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span class="nav-txt">Правила</span>
+        </span>
+      </li>
+      <li class="nav-item" onclick="switchTab('notebook', this)" title="Заметки">
+        <span class="nav-left">
+          <svg class="nav-svg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span class="nav-txt">Заметки</span>
+        </span>
+      </li>
+    </ul>
+
+    <!-- Profile Trigger & Popover -->
+    <div class="sidebar-footer">
+      <div class="profile-trigger" onclick="toggleProfileMenu(event)" title="Профиль и настройки">
+        <div class="avatar-circle" id="sbAvatar">IC</div>
+        <div class="profile-meta">
+          <div class="profile-name" id="sbUserName">Ice</div>
+          <div class="profile-handle" id="sbUserHandle">@ice</div>
+        </div>
+        <span class="profile-chevron">⌄</span>
+      </div>
+
+      <!-- Всплывающее меню профиля -->
+      <div class="profile-popover" id="profilePopover" onclick="event.stopPropagation()">
+        <div class="pp-top-icons">
+          <button type="button" class="pp-icon-btn" onclick="cycleAccentTheme()" title="Сменить акцентный цвет">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+          </button>
+          <button type="button" class="pp-icon-btn" onclick="toggleFullScreen()" title="На весь экран">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
+          <button type="button" class="pp-icon-btn" onclick="closeProfileMenu()" title="Закрыть">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="pp-user-row" onclick="openProfileSettings()">
+          <div class="avatar-circle lg" id="ppAvatar">IC</div>
+          <div class="pp-user-info">
+            <div class="pp-name" id="ppUserName">Ice</div>
+            <div class="pp-handle" id="ppUserHandle">@ice</div>
+          </div>
+          <span class="pp-arrow">›</span>
+        </div>
+
+        <div class="pp-handle-card" id="ppHandleBanner">
+          <div class="pp-handle-top">
+            <div class="pp-at-badge">@</div>
+            <div>
+              <div class="pp-handle-title">Create your handle</div>
+              <div class="pp-handle-desc" id="ppHandleDesc">
+                You're @ice for now. Pick the handle people use to find and mention you.
+              </div>
+            </div>
+          </div>
+          <button type="button" class="pp-handle-btn" onclick="openProfileSettings()">Create handle</button>
+        </div>
+
+        <div class="pp-menu-list">
+          <button type="button" class="pp-menu-item" onclick="openProfileSettings()">
+            <svg class="pp-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Settings</span>
+          </button>
+          <button type="button" class="pp-menu-item" onclick="openHelpModal()">
+            <svg class="pp-svg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>Help &amp; feedback</span>
+          </button>
+          <button type="button" class="pp-menu-item" onclick="openPlanModal()">
+            <svg class="pp-svg" viewBox="0 0 24 24"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+            <span>Upgrade Plan</span>
+          </button>
+          <button type="button" class="pp-menu-item pp-logout" onclick="handleLogout()">
+            <svg class="pp-svg" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>Logout</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <header class="topbar">
+      <div class="page-title" id="pageHeading">Dashboard</div>
+      <div class="topbar-controls">
+        <select class="pill-select" id="filterAccount" onchange="renderAll()">
+          <option value="ALL">All Accounts ($)</option>
+        </select>
+        <select class="pill-select" id="filterPair" onchange="renderAll()">
+          <option value="ALL"> Filters (All Pairs)</option>
+        </select>
+        <button class="pill-btn" onclick="changeMonth(0)">This Month</button>
+        <button class="pill-btn" id="btnDemo" onclick="toggleDemo()">Demo Data</button>
+        <button class="pill-btn" id="btnEditDash" onclick="toggleEditDashboard()">Виджеты</button>
+        <button class="pill-btn btn-ai" onclick="openTradeModal()">+ Add Trade</button>
+      </div>
+    </header>
+
+    <div id="errBanner" class="err-banner"></div>
+
+    <div class="subheader">
+      <div>Last sync: <span id="lastSyncTime">—</span> <a onclick="loadTrades()">Resync</a></div>
+      <div>Supabase Connected</div>
+    </div>
+
+    <!-- VIEW: DASHBOARD -->
+    <div class="content view-section active" id="view-dashboard">
+      <div class="dash-edit-bar" id="dashEditBar">
+        <div>
+          <b>Режим конструктора плиток:</b> перетаскивайте карточки мышкой, меняйте ширину или добавляйте новые.
+        </div>
+        <div class="dash-edit-actions">
+          <button class="pill-btn btn-ai" onclick="openWidgetCatalog()">+ Добавить виджет</button>
+          <button class="pill-btn" onclick="resetDashLayout()">↺ Сбросить</button>
+          <button class="btn-add-trade btn-inline" onclick="toggleEditDashboard()">Готово</button>
+        </div>
+      </div>
+
+      <div class="dash-grid" id="dashGrid"></div>
+    </div>
+
+    <!-- VIEW: TRADE VIEW -->
+    <div class="content view-section" id="view-trades">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div>All Trades</div>
+            <div class="sub-hint">Полный журнал всех закрытых и активных позиций</div>
+          </div>
+          <button class="pill-btn btn-ai" onclick="openTradeModal()">+ Add Trade</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Pair</th>
+                <th>Dir</th>
+                <th>Account</th>
+                <th>Session</th>
+                <th>Setup</th>
+                <th>Risk ($)</th>
+                <th>R:R</th>
+                <th>Net P&L ($)</th>
+                <th>Note</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="allTradesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW: NEWS & SESSIONS -->
+    <div class="content view-section" id="view-news">
+      <div class="news-layout">
+        <div class="news-left-col">
+          <div class="card session-clock-card">
+            <div class="sc-header">
+              <div>
+                <div class="sub-hint">Session Clock</div>
+                <div class="sc-utc-time" id="scUtcTime">00:00:00 UTC</div>
+                <div class="sub-hint" id="scLocalTime">Local: --:--</div>
+              </div>
+              <span class="prop-badge" id="scMarketBadge">MARKETS</span>
+            </div>
+
+            <div class="sc-map-row">
+              <div class="world-map-box">
+                <svg viewBox="0 0 1000 500" class="world-svg" preserveAspectRatio="xMidYMid meet">
+                  <g class="map-grid-lines">
+                    <line x1="0" y1="250" x2="1000" y2="250" />
+                    <line x1="500" y1="0" x2="500" y2="500" />
+                    <line x1="0" y1="125" x2="1000" y2="125" />
+                    <line x1="0" y1="375" x2="1000" y2="375" />
+                    <line x1="250" y1="0" x2="250" y2="500" />
+                    <line x1="750" y1="0" x2="750" y2="500" />
+                  </g>
+                  <path d="M372,26 L418,22 L436,44 L412,78 L382,82 L364,56 Z" />
+                  <path d="M105,68 L168,54 L235,58 L295,74 L326,105 L312,136 L282,152 L272,186 L246,208 L224,238 L205,252 L192,235 L178,205 L156,174 L144,132 L112,110 L95,88 Z" />
+                  <path d="M258,266 L302,268 L342,296 L354,335 L334,386 L304,432 L284,462 L272,456 L268,402 L254,352 L246,304 Z" />
+                  <path d="M466,118 L480,114 L486,134 L470,138 Z" />
+                  <path d="M486,78 L534,66 L576,74 L592,104 L574,132 L552,148 L528,154 L504,152 L488,144 L492,120 L482,102 Z" />
+                  <path d="M478,172 L532,168 L576,186 L598,226 L588,274 L568,326 L544,368 L522,372 L506,332 L498,278 L466,246 L458,206 Z" />
+                  <path d="M598,318 L610,316 L608,348 L595,350 Z" />
+                  <path d="M586,76 L675,62 L778,66 L868,82 L904,104 L882,134 L848,156 L828,188 L792,216 L754,232 L724,224 L702,244 L682,226 L654,196 L622,206 L594,182 L582,142 Z" />
+                  <path d="M854,148 L866,144 L868,172 L852,182 Z" />
+                  <path d="M768,248 L818,252 L836,268 L784,268 Z" />
+                  <path d="M788,312 L846,306 L882,334 L878,376 L844,394 L796,384 L778,352 Z" />
+                  <path d="M904,396 L918,392 L914,418 L898,422 Z" />
+                </svg>
+
+                <div class="map-pin" id="pin-ny" style="left:27.5%; top:34%;">NY</div>
+                <div class="map-pin" id="pin-lon" style="left:47.6%; top:25.5%;">LDN</div>
+                <div class="map-pin" id="pin-tok" style="left:86%; top:33%;">TYO</div>
+                <div class="map-pin" id="pin-syd" style="left:86.5%; top:73%;">SYD</div>
+              </div>
+
+              <div class="markets-sidebar" id="marketsListBox"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="sub-hint">Session Performance</div>
+                <div style="font-size:16px;font-weight:700;margin-top:2px;" id="bestSessionTitle">Best: —</div>
+              </div>
+              <span class="stat-pill">NET P&amp;L</span>
+            </div>
+
+            <div id="sessionBarsBox" class="sess-bars-list"></div>
+
+            <div class="table-wrap" style="margin-top:14px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>SESSION</th>
+                    <th>NET P&amp;L</th>
+                    <th>WIN RATE</th>
+                    <th>TRADES</th>
+                  </tr>
+                </thead>
+                <tbody id="sessionPerfTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card news-right-col">
+          <div class="card-header" style="margin-bottom:10px;">
+            <div>
+              <div style="font-size:15px;font-weight:700;">Economic Calendar</div>
+              <div class="sub-hint" id="ffSourceSub">Forex Factory · Market-moving events</div>
+            </div>
+            <button type="button" class="pill-btn" onclick="loadForexFactoryNews(true)">Обновить</button>
+          </div>
+
+          <div class="ff-filters">
+            <button type="button" class="pill-btn" onclick="resetNewsFilters()">Reset</button>
+            <select class="pill-select" id="ffDayFilter" onchange="renderForexFactoryNews()">
+              <option value="ALL">Вся неделя</option>
+              <option value="TODAY">Сегодня</option>
+            </select>
+            <select class="pill-select" id="ffCurrencyFilter" onchange="renderForexFactoryNews()">
+              <option value="ALL">Currency (All)</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+              <option value="GBP">GBP</option>
+              <option value="JPY">JPY</option>
+              <option value="AUD">AUD</option>
+              <option value="CAD">CAD</option>
+              <option value="CHF">CHF</option>
+              <option value="NZD">NZD</option>
+            </select>
+            <select class="pill-select" id="ffImpactFilter" onchange="renderForexFactoryNews()">
+              <option value="ALL">Impact (All)</option>
+              <option value="High">High Impact</option>
+              <option value="Medium">Medium Impact</option>
+              <option value="Low">Low Impact</option>
+            </select>
+          </div>
+
+          <div class="ff-stats-row">
+            <div class="ff-stat-box">
+              <div class="ff-stat-num" id="ffTotalCount">0</div>
+              <div class="sub-hint">Total Events</div>
+            </div>
+            <div class="ff-stat-box">
+              <div class="ff-stat-num c-red" id="ffHighCount">0</div>
+              <div class="sub-hint">High Impact</div>
+            </div>
+            <div class="ff-stat-box">
+              <div class="ff-stat-num" id="ffCurrCount">0</div>
+              <div class="sub-hint">Currencies</div>
+            </div>
+            <div class="ff-stat-box">
+              <div class="ff-stat-num c-blue" id="ffUpcomingCount">0</div>
+              <div class="sub-hint">Upcoming</div>
+            </div>
+          </div>
+
+          <div class="ff-table-head">
+            <span>TIME</span>
+            <span>CURR</span>
+            <span>EVENT</span>
+            <span style="text-align:center;">IMPACT</span>
+            <span style="text-align:right;">FORECAST</span>
+            <span style="text-align:right;">PREV</span>
+          </div>
+
+          <div class="ff-list-wrap" id="ffNewsContainer">
+            <div class="sub-hint" style="padding:20px;text-align:center;">Загрузка календаря...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW: СЧЕТА И ПРОП-ЛИМИТЫ -->
+    <div class="content view-section" id="view-prop">
+      <div class="card">
+        <div class="prop-header-row">
+          <div>
+            <div style="font-size:17px;font-weight:700;">Счета и проп-лимиты</div>
+            <div class="sub-hint" style="margin-top:4px;">
+              Контроль стартового баланса, цели по прибыли и лимитов дневной / общей просадки.
+            </div>
+          </div>
+          <button class="pill-btn btn-ai" onclick="openPropModal()">+ Добавить счёт</button>
+        </div>
+
+        <div id="propAccountsGrid" class="prop-grid" style="margin-top:16px;"></div>
+      </div>
+    </div>
+
+    <!-- VIEW: ПЛАН ДНЯ -->
+    <div class="content view-section" id="view-dayplan">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div style="font-size:16px;font-weight:700;">План дня</div>
+            <div class="sub-hint">Определение направления (Bias), ключевых зон ликвидности и сценария</div>
+          </div>
+          <input type="date" id="planDate" onchange="loadDayPlan()" />
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Daily Bias</label>
+            <select id="planBias">
+              <option value="Bullish (Лонг)">Bullish (Лонг)</option>
+              <option value="Bearish (Шорт)">Bearish (Шорт)</option>
+              <option value="Neutral / Range">Neutral / Range</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Ключевые зоны / POI</label>
+            <input type="text" id="planPoi" placeholder="H4 FVG, BSL Лондона, PDL..." />
+          </div>
+          <div class="form-group full">
+            <label>Основной сценарий и условия входа</label>
+            <textarea id="planScenario" rows="5" placeholder="Жду снятие ликвидности Азии и слом структуры на M15..."></textarea>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn-add-trade btn-inline" onclick="saveDayPlan()">Сохранить план дня</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW: ПРАВИЛА -->
+    <div class="content view-section" id="view-rules">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div style="font-size:16px;font-weight:700;">Торговые правила</div>
+            <div class="sub-hint">Чек-лист дисциплины перед открытием каждой позиции</div>
+          </div>
+        </div>
+        <div class="rule-add-bar">
+          <input type="text" id="newRuleInput" placeholder="Добавить новое правило..." />
+          <button class="btn-add-trade btn-inline" onclick="addRule()">+ Добавить</button>
+        </div>
+        <div id="rulesList" class="notes-list"></div>
+      </div>
+    </div>
+
+    <!-- VIEW: ЗАМЕТКИ -->
+    <div class="content view-section" id="view-notebook">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div style="font-size:16px;font-weight:700;">Заметки по сделкам</div>
+            <div class="sub-hint">Разборы, наблюдения и выводы из торгового журнала</div>
+          </div>
+        </div>
+        <div id="notesList" class="notes-list"></div>
+      </div>
+    </div>
+  </div>
+
+    <!-- MODAL: SETTINGS / ПРОФИЛЬ, HANDLE И ИМПОРТ СДЕЛОК -->
+  <div class="overlay" id="profileSettingsModal" onclick="closeProfileSettings()">
+    <div class="modal" style="max-width:460px;" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Настройки и перенос данных</h3>
+        <button class="btn-del close-x" onclick="closeProfileSettings()">✕</button>
+      </div>
+      <form onsubmit="saveProfileSettings(event)">
+        <div class="form-grid form-grid-1">
+          <div class="form-group">
+            <label>Имя и фамилия</label>
+            <input type="text" id="setFullName" placeholder="Например: Ice" required />
+          </div>
+          <div class="form-group">
+            <label>Handle (никнейм без @)</label>
+            <input type="text" id="setHandle" placeholder="ice" required />
+          </div>
+          <div class="form-group">
+            <label>Email аккаунта</label>
+            <input type="text" id="setEmailReadonly" disabled style="opacity:0.65;" />
+          </div>
+        </div>
+
+        <!-- Блок переноса сделок со старого журнала -->
+        <div class="import-box">
+          <div class="import-title">Перенос сделок со старого журнала</div>
+          <div class="sub-hint" style="margin-bottom:10px;">
+            Поддерживаются файлы <b>.json</b> (экспорт старого дневника) и <b>.csv</b> (таблица Excel / Google Sheets). Сделки автоматически загрузятся в базу.
+          </div>
+          <div class="import-actions">
+            <label class="pill-btn btn-ai" style="cursor:pointer;">
+              Импортировать файл (.json / .csv)
+              <input type="file" id="importTradesFile" accept=".json,.csv,application/json,text/csv" style="display:none;" onchange="handleImportTradesFile(event)" />
+            </label>
+            <button type="button" class="pill-btn" onclick="exportTradesBackup()">Скачать бэкап (.json)</button>
+          </div>
+          <div id="importStatusMsg" class="sub-hint" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="pill-btn" onclick="closeProfileSettings()">Закрыть</button>
+          <button type="submit" class="btn-add-trade btn-inline">Сохранить профиль</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: HELP & FEEDBACK -->
+  <div class="overlay" id="helpModal" onclick="closeHelpModal()">
+    <div class="modal" style="max-width:420px;" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Help &amp; Feedback</h3>
+        <button class="btn-del close-x" onclick="closeHelpModal()">✕</button>
+      </div>
+      <p style="color:var(--text-muted);line-height:1.5;margin-bottom:12px;">
+        ICE JOURNAL — персональный торговый дневник с аналитикой, новостями и контролем проп-лимитов.
+      </p>
+      <div class="modal-actions">
+        <button type="button" class="btn-add-trade btn-inline" onclick="closeHelpModal()">Понятно</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: UPGRADE PLAN -->
+  <div class="overlay" id="planModal" onclick="closePlanModal()">
+    <div class="modal" style="max-width:420px;" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3>ICE CLUB PRO</h3>
+        <button class="btn-del close-x" onclick="closePlanModal()">✕</button>
+      </div>
+      <div class="note-card" style="border-color:var(--purple);margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <b>Текущий тариф: PRO Unlimited</b>
+          <span class="prop-badge">ACTIVE</span>
+        </div>
+        <div class="sub-hint">Безлимитное количество сделок, проп-счетов, скриншотов и виджетов.</div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-add-trade btn-inline" onclick="closePlanModal()">Отлично</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: КАТАЛОГ ВИДЖЕТОВ ДАШБОРДА -->
+  <div class="overlay" id="widgetCatalogModal" onclick="closeWidgetCatalog()">
+    <div class="modal" style="max-width:480px;" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Добавить плитку на Dashboard</h3>
+        <button class="btn-del close-x" onclick="closeWidgetCatalog()">✕</button>
+      </div>
+      <div class="catalog-list" id="catalogList"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD TRADE -->
+  <div class="overlay" id="tradeModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Add New Trade</h3>
+        <button class="btn-del close-x" onclick="closeTradeModal()">✕</button>
+      </div>
+      <form id="tradeForm" onsubmit="saveTrade(event)">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Date *</label>
+            <input type="date" id="fDate" required />
+          </div>
+          <div class="form-group">
+            <label>Pair / Ticker *</label>
+            <input type="text" id="fPair" placeholder="BTCUSDT / EURUSD" required />
+          </div>
+          <div class="form-group">
+            <label>Direction</label>
+            <select id="fDir">
+              <option value="Long">Long</option>
+              <option value="Short">Short</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Net P&L ($) *</label>
+            <input type="number" step="any" id="fRet" placeholder="e.g. 450 or -150" required />
+          </div>
+          <div class="form-group">
+            <label>Risk ($)</label>
+            <input type="number" step="any" id="fRisk" placeholder="100" />
+          </div>
+          <div class="form-group">
+            <label>R:R</label>
+            <input type="number" step="any" id="fRr" placeholder="2.5" />
+          </div>
+          <div class="form-group">
+            <label>Session</label>
+            <select id="fSession">
+              <option value="London">London</option>
+              <option value="New York">New York</option>
+              <option value="Asia">Asia</option>
+              <option value="Sydney">Sydney</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Setup</label>
+            <input type="text" id="fSetup" placeholder="BOS + FVG" />
+          </div>
+          <div class="form-group">
+            <label>Account</label>
+            <input type="text" id="fAccount" value="Main" />
+          </div>
+          <div class="form-group">
+            <label>Screenshot (optional)</label>
+            <input type="file" id="fPhoto" accept="image/*" />
+          </div>
+          <div class="form-group full">
+            <label>Note</label>
+            <textarea id="fNote" rows="2" placeholder="Комментарий к сделке..."></textarea>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="pill-btn" onclick="closeTradeModal()">Cancel</button>
+          <button type="submit" class="btn-add-trade btn-inline">Save Trade</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ДОБАВИТЬ / ИЗМЕНИТЬ ПРОП-СЧЁТ -->
+  <div class="overlay" id="propModal">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-head">
+        <h3 id="propModalTitle">Новый проп-счёт</h3>
+        <button class="btn-del close-x" onclick="closePropModal()">✕</button>
+      </div>
+      <form id="propForm" onsubmit="savePropAccount(event)">
+        <input type="hidden" id="pEditId" />
+        <div class="form-grid">
+          <div class="form-group full">
+            <label>Название счёта (как в сделках) *</label>
+            <input type="text" id="pName" placeholder="Например: Funded 100K" required />
+          </div>
+          <div class="form-group">
+            <label>Стартовый баланс ($) *</label>
+            <input type="number" step="any" id="pSize" value="100000" required />
+          </div>
+          <div class="form-group">
+            <label>Тип / Этап</label>
+            <select id="pPhase">
+              <option value="Phase 1">Phase 1</option>
+              <option value="Phase 2">Phase 2</option>
+              <option value="Funded">Funded</option>
+              <option value="Personal">Личный счёт</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Цель прибыли (%)</label>
+            <input type="number" step="any" id="pTargetPct" value="8" />
+          </div>
+          <div class="form-group">
+            <label>Макс. общая просадка (%)</label>
+            <input type="number" step="any" id="pMaxDdPct" value="10" />
+          </div>
+          <div class="form-group full">
+            <label>Макс. дневная просадка (%)</label>
+            <input type="number" step="any" id="pDailyDdPct" value="5" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="pill-btn" onclick="closePropModal()">Отмена</button>
+          <button type="submit" class="btn-add-trade btn-inline">Сохранить счёт</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DRAWER: ДЕТАЛЬНЫЙ ПРОСМОТР И РЕДАКТИРОВАНИЕ СДЕЛКИ -->
+  <div class="drawer-backdrop" id="tradeDrawerBackdrop" onclick="closeTradeDrawer()">
+    <aside class="trade-drawer" onclick="event.stopPropagation()">
+      <div class="drawer-head">
+        <div>
+          <div class="drawer-title-row">
+            <span id="dwPairTitle" class="dw-pair">BTCUSDT</span>
+            <span id="dwOutcomeBadge" class="tag-dir tag-long">WIN</span>
+          </div>
+          <div class="sub-hint" id="dwSubDate">2026-12-26 · New York</div>
+        </div>
+        <button class="btn-del close-x" onclick="closeTradeDrawer()">✕</button>
+      </div>
+
+      <div class="drawer-tabs">
+        <button class="dw-tab active" onclick="switchDrawerTab('edit', this)">Детали и правка</button>
+        <button class="dw-tab" onclick="switchDrawerTab('shots', this)">Скриншоты (<span id="dwShotsCount">0</span>)</button>
+        <button class="dw-tab" onclick="switchDrawerTab('history', this)">История по паре</button>
+      </div>
+
+      <form id="editTradeForm" class="dw-pane active" onsubmit="updateTrade(event)">
+        <input type="hidden" id="edId" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Дата *</label>
+            <input type="date" id="edDate" required />
+          </div>
+          <div class="form-group">
+            <label>Пара / Тикер *</label>
+            <input type="text" id="edPair" required />
+          </div>
+          <div class="form-group">
+            <label>Направление</label>
+            <select id="edDir">
+              <option value="Long">Long</option>
+              <option value="Short">Short</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Net P&L ($) *</label>
+            <input type="number" step="any" id="edRet" required />
+          </div>
+          <div class="form-group">
+            <label>Риск ($)</label>
+            <input type="number" step="any" id="edRisk" />
+          </div>
+          <div class="form-group">
+            <label>R:R</label>
+            <input type="number" step="any" id="edRr" />
+          </div>
+          <div class="form-group">
+            <label>Сессия</label>
+            <select id="edSession">
+              <option value="London">London</option>
+              <option value="New York">New York</option>
+              <option value="Asia">Asia</option>
+              <option value="Sydney">Sydney</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Сетап</label>
+            <input type="text" id="edSetup" />
+          </div>
+          <div class="form-group full">
+            <label>Счёт (Account)</label>
+            <input type="text" id="edAccount" />
+          </div>
+          <div class="form-group full">
+            <label>Заметка / Разбор сделки</label>
+            <textarea id="edNote" rows="4" placeholder="Что сработало, какие были эмоции, ошибки..."></textarea>
+          </div>
+        </div>
+
+        <div class="drawer-footer">
+          <button type="button" class="pill-btn btn-danger-outline" onclick="deleteFromDrawer()">Удалить</button>
+          <button type="submit" class="btn-add-trade btn-inline">Сохранить изменения</button>
+        </div>
+      </form>
+
+      <div id="dw-pane-shots" class="dw-pane">
+        <div class="shot-upload-box">
+          <label class="pill-btn" style="cursor:pointer;">
+            Загрузить скриншот к сделке
+            <input type="file" id="edAddPhoto" accept="image/*" style="display:none;" onchange="uploadPhotoToTrade(event)" />
+          </label>
+        </div>
+        <div id="dwShotsList" class="dw-shots-list"></div>
+      </div>
+
+      <div id="dw-pane-history" class="dw-pane">
+        <div class="dw-pair-stats" id="dwPairStats"></div>
+        <div id="dwPairHistoryList" class="notes-list"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- DRAWER: СДЕЛКИ ЗА ВЫБРАННЫЙ ДЕНЬ КАЛЕНДАРЯ -->
+  <div class="drawer-backdrop" id="dayDrawerBackdrop" onclick="closeDayDrawer()">
+    <aside class="trade-drawer" onclick="event.stopPropagation()">
+      <div class="drawer-head">
+        <div>
+          <div class="drawer-title-row">
+            <span id="dayDwTitle" class="dw-pair">2026-12-13</span>
+            <span id="dayDwPnlBadge" class="tag-dir tag-long">+$0.00</span>
+          </div>
+          <div class="sub-hint" id="dayDwSub">Сделок за день: 0</div>
+        </div>
+        <button class="btn-del close-x" onclick="closeDayDrawer()">✕</button>
+      </div>
+
+      <div class="dw-pair-stats" id="dayDwStats"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-weight:600;font-size:13px;">Сделки за этот день</span>
+        <button class="pill-btn btn-ai" id="dayDwAddBtn">+ Добавить сделку</button>
+      </div>
+
+      <div id="dayDwTradesList" class="notes-list"></div>
+    </aside>
+  </div>
+
+  <script src="./app.js"></script>
+    <!-- Мобильная нижняя навигация (показывается только на телефонах) -->
+  <nav class="mobile-nav">
+    <button type="button" class="mnav-btn active" data-tab="dashboard" onclick="switchTabMobile('dashboard', this)">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>Главная</span>
+    </button>
+    <button type="button" class="mnav-btn" data-tab="trades" onclick="switchTabMobile('trades', this)">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <span>Сделки</span>
+    </button>
+    <button type="button" class="mnav-add" onclick="openTradeModal()" title="Добавить сделку">+</button>
+    <button type="button" class="mnav-btn" data-tab="news" onclick="switchTabMobile('news', this)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/></svg>
+      <span>Сессии</span>
+    </button>
+    <button type="button" class="mnav-btn" data-tab="prop" onclick="switchTabMobile('prop', this)">
+      <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+      <span>Счета</span>
+    </button>
+  </nav>
+
 </body>
 </html>

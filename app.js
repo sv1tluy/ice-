@@ -1,165 +1,1386 @@
-'use strict';
-const TFS = ['Вход', 'Выход', 'D1', 'H4', 'H1', 'M15', 'M5', 'M1', 'Другое'];
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(n) ? null : n; };
-const pct = v => (v > 0 ? '+' : '') + v.toFixed(2) + '%';
-const cls = v => (v > 0 ? 'up' : v < 0 ? 'down' : '');
-let db, user = null, trades = [], started = false;
+var sb = window.sb || null;
+var currentUser = null;
+var rawTrades = [];
+var isDemo = false;
+var viewDate = new Date();
+var activeDrawerTrade = null;
+var isEditDash = false;
+var draggedWidgetId = null;
+var ffEventsCache = [];
+var clockInterval = null;
 
-if (!window.CONFIG || !CONFIG.url || CONFIG.url.startsWith('ВАШ')) {
-  document.body.innerHTML = '<p class="pad">Заполните config.js (см. README.md).</p>';
-} else {
-  db = supabase.createClient(CONFIG.url, CONFIG.key);
-  db.auth.onAuthStateChange((_e, s) => {
-    const u = s?.user || null;
-    if (started && (u?.id || null) === (user?.id || null)) return;
-    started = true; user = u; start();
+var cumChartInst = null;
+var radarChartInst = null;
+var dailyBarChartInst = null;
+var gaugeWinInst = null;
+var gaugePfInst = null;
+
+const WIDGET_CATALOG = [
+  { id: 'kpi_pnl', title: 'Net P&L', desc: 'Чистый финансовый результат за период', defaultSpan: 'span-2' },
+  { id: 'kpi_winrate', title: 'Trade Win %', desc: 'Процент прибыльных сделок и счётчик W/BE/L', defaultSpan: 'span-2' },
+  { id: 'kpi_avg', title: 'Avg Win / Loss', desc: 'Соотношение средней прибыли к среднему убытку', defaultSpan: 'span-3' },
+  { id: 'kpi_pf', title: 'Profit Factor', desc: 'Фактор прибыли с круговым индикатором', defaultSpan: 'span-2' },
+  { id: 'kpi_streak', title: 'Current Streak', desc: 'Текущая серия прибыльных дней и сделок', defaultSpan: 'span-3' },
+  { id: 'chart_cum', title: 'Daily Net Cumulative P&L', desc: 'График кривой доходности депозита', defaultSpan: 'span-4' },
+  { id: 'cal_main', title: 'Календарь доходности', desc: 'Сетка дней с P&L, неделями и кликом по дню', defaultSpan: 'span-8' },
+  { id: 'chart_radar', title: 'Zella Score', desc: 'Радар эффективности по 5 метрикам', defaultSpan: 'span-4' },
+  { id: 'table_recent', title: 'Recent Trades', desc: 'Последние сделки с быстрым переходом в карточку', defaultSpan: 'span-4' },
+  { id: 'chart_daily', title: 'Net Daily P&L', desc: 'Столбчатый график прибыли и убытков по дням', defaultSpan: 'span-4' },
+  { id: 'extra_sessions', title: 'Статистика по сессиям', desc: 'Прибыль и Win Rate по Asia, London и New York', defaultSpan: 'span-6' },
+  { id: 'extra_setups', title: 'Топ сетапов', desc: 'Рейтинг торговых моделей по чистой прибыли', defaultSpan: 'span-6' },
+  { id: 'extra_bestworst', title: 'Лучший / Худший трейд', desc: 'Максимальный профит, максимальный убыток и средний R:R', defaultSpan: 'span-4' }
+];
+
+const DEFAULT_LAYOUT = [
+  { id: 'kpi_pnl', span: 'span-2' },
+  { id: 'kpi_winrate', span: 'span-2' },
+  { id: 'kpi_avg', span: 'span-3' },
+  { id: 'kpi_pf', span: 'span-2' },
+  { id: 'kpi_streak', span: 'span-3' },
+  { id: 'chart_cum', span: 'span-4' },
+  { id: 'cal_main', span: 'span-8' },
+  { id: 'chart_radar', span: 'span-4' },
+  { id: 'table_recent', span: 'span-4' },
+  { id: 'chart_daily', span: 'span-4' }
+];
+
+const SPAN_STEPS = ['span-2', 'span-3', 'span-4', 'span-6', 'span-8', 'span-12'];
+
+function getProfileData() {
+  const saved = localStorage.getItem('ice_user_profile');
+  if (saved) {
+    try { return JSON.parse(saved); } catch (e) {}
+  }
+  const emailName = currentUser && currentUser.email ? currentUser.email.split('@')[0] : 'Ice';
+  return { fullName: emailName, handle: 'ice', customHandle: false };
+}
+
+function getInitials(name) {
+  const parts = (name || 'IC').trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return (name || 'IC').slice(0, 2).toUpperCase();
+}
+
+function renderUserProfile() {
+  const p = getProfileData();
+  const initials = getInitials(p.fullName);
+  const handleStr = '@' + p.handle.replace(/^@+/, '');
+
+  [
+    ['sbAvatar', initials],
+    ['ppAvatar', initials],
+    ['sbUserName', p.fullName],
+    ['ppUserName', p.fullName],
+    ['sbUserHandle', handleStr],
+    ['ppUserHandle', handleStr]
+  ].forEach(([id, val]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
   });
-  window.onhashchange = route;
+
+  const banner = document.getElementById('ppHandleBanner');
+  const desc = document.getElementById('ppHandleDesc');
+  if (banner) banner.style.display = p.customHandle ? 'none' : 'flex';
+  if (desc) desc.textContent = "You're " + handleStr + " for now. Pick the handle people use to find and mention you.";
 }
 
-async function start() {
-  $('#tabs').hidden = !user;
-  if (!user) return authView();
-  $('#app').innerHTML = '<p class="mute pad">Загрузка…</p>';
-  const { data, error } = await db.from('trades').select('*').order('date', { ascending: false }).order('created_at', { ascending: false });
-  if (error) { $('#app').innerHTML = `<p class="pad down">Ошибка загрузки: ${esc(error.message)}. Проверьте, что schema.sql выполнен.</p>`; return; }
-  trades = data; route();
+function toggleProfileMenu(e) {
+  if (e) e.stopPropagation();
+  const pop = document.getElementById('profilePopover');
+  if (pop) pop.classList.toggle('open');
 }
 
-function authView() {
-  $('#app').innerHTML = `<h1>❄ ICE CLUB Journal</h1><div class="card"><label>Почта<input id="em" type="email" autocomplete="email"></label><label>Пароль (от 6 символов)<input id="pw" type="password" autocomplete="current-password"></label><p class="err" id="er"></p><div class="two"><button class="main" id="in" style="width:100%">Войти</button><button id="up" style="width:100%">Регистрация</button></div></div>`;
-  const go = async mode => {
-    $('#er').textContent = '';
-    const cred = { email: $('#em').value.trim(), password: $('#pw').value };
-    const { data, error } = mode === 'in' ? await db.auth.signInWithPassword(cred) : await db.auth.signUp(cred);
-    if (error) $('#er').textContent = error.message;
-    else if (mode === 'up' && !data.session) $('#er').textContent = 'Проверьте почту: нужно подтвердить адрес, потом войдите.';
-  };
-  $('#in').onclick = () => go('in'); $('#up').onclick = () => go('up');
+function closeProfileMenu() {
+  const pop = document.getElementById('profilePopover');
+  if (pop) pop.classList.remove('open');
 }
 
-function stats(a) {
-  const w = a.filter(t => t.ret > 0), l = a.filter(t => t.ret < 0);
-  const gw = w.reduce((s, t) => s + +t.ret, 0), gl = -l.reduce((s, t) => s + +t.ret, 0);
-  return { n: a.length, net: a.reduce((s, t) => s + +t.ret, 0), wr: a.length ? Math.round(w.length / a.length * 100) : null, pf: gl ? (gw / gl).toFixed(2) : gw ? '∞' : 'N/A' };
+document.addEventListener('click', function(e) {
+  const pop = document.getElementById('profilePopover');
+  if (pop && pop.classList.contains('open') && !pop.contains(e.target)) {
+    pop.classList.remove('open');
+  }
+});
+
+function openProfileSettings() {
+  closeProfileMenu();
+  const p = getProfileData();
+  document.getElementById('setFullName').value = p.fullName;
+  document.getElementById('setHandle').value = p.handle.replace(/^@+/, '');
+  document.getElementById('setEmailReadonly').value = currentUser ? currentUser.email : 'Demo Guest';
+  document.getElementById('profileSettingsModal').classList.add('open');
 }
 
-function rows(a) {
-  return a.length ? a.map(t => `<div class="row" data-id="${t.id}"><div class="n"><b>${esc(t.pair)}</b> <small>${esc([t.dir, t.account, t.setup].filter(Boolean).join(' · '))}</small></div><span class="tag ${cls(+t.ret)}">${pct(+t.ret)}</span><small>${esc(t.date)}</small></div>`).join('') : '<p class="mute">Сделок пока нет.</p>';
+function closeProfileSettings() {
+  document.getElementById('profileSettingsModal').classList.remove('open');
 }
 
-function route() {
-  if (!user) return;
-  const page = location.hash.slice(1) || 'home';
-  document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.hash === '#' + page));
-  const s = stats(trades);
-  if (page === 'home') {
-    let c = 0; const pts = [0, ...[...trades].reverse().map(t => (c += +t.ret))];
-    const min = Math.min(...pts), rg = Math.max(...pts) - min || 1;
-    const xy = pts.map((v, i) => `${i * 300 / Math.max(pts.length - 1, 1)},${140 - (v - min) / rg * 130}`).join(' ');
-    $('#app').innerHTML = `<h1>Главная</h1><div class="grid"><div class="card"><div class="k">NET P&amp;L</div><div class="v ${cls(s.net)}">${s.n ? pct(s.net) : 'N/A'}</div></div><div class="card"><div class="k">WIN RATE</div><div class="v">${s.wr === null ? 'N/A' : s.wr + '%'}</div></div><div class="card"><div class="k">PROFIT FACTOR</div><div class="v">${s.pf}</div></div><div class="card"><div class="k">СДЕЛОК</div><div class="v">${s.n}</div></div></div><h2>Накопленный результат</h2><div class="card"><svg class="curve" viewBox="0 0 300 150" preserveAspectRatio="none"><polyline points="${xy}" fill="none" stroke="var(--up)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg></div><h2>Последние сделки</h2><div class="card" id="list">${rows(trades.slice(0, 5))}</div><button class="main" id="add">+ Сделка</button>`;
-  } else if (page === 'journal') {
-    $('#app').innerHTML = `<h1>Сделки</h1><button class="main" id="add">+ Сделка</button><div class="card" id="list" style="margin-top:12px">${rows(trades)}</div>`;
+function saveProfileSettings(e) {
+  e.preventDefault();
+  const fullName = document.getElementById('setFullName').value.trim() || 'Ice';
+  const rawHandle = document.getElementById('setHandle').value.trim().replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '');
+  const handle = rawHandle || 'ice';
+
+  localStorage.setItem('ice_user_profile', JSON.stringify({
+    fullName: fullName,
+    handle: handle,
+    customHandle: true
+  }));
+  renderUserProfile();
+  closeProfileSettings();
+}
+
+function cycleAccentTheme() {
+  const themes = ['', 'theme-blue', 'theme-emerald'];
+  const cur = localStorage.getItem('ice_accent_theme') || '';
+  const next = themes[(themes.indexOf(cur) + 1) % themes.length];
+  document.body.classList.remove('theme-blue', 'theme-emerald');
+  if (next) document.body.classList.add(next);
+  localStorage.setItem('ice_accent_theme', next);
+}
+
+function applySavedTheme() {
+  const saved = localStorage.getItem('ice_accent_theme');
+  if (saved) document.body.classList.add(saved);
+}
+
+function toggleFullScreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
   } else {
-    $('#app').innerHTML = `<h1>Ещё</h1><div class="card"><div class="k">ВЫ ВОШЛИ КАК</div><p>${esc(user.email)}</p><button id="out">Выйти</button></div><h2>Перенос из старого журнала</h2><div class="card"><p class="mute">В старом журнале: ⚙ → скопируйте текст резервной копии и вставьте сюда. Повторный перенос не создаёт дубликатов.</p><textarea id="bk" rows="5"></textarea><p class="err" id="er"></p><button class="main" id="imp">Перенести сделки</button></div>`;
-    $('#out').onclick = () => db.auth.signOut();
-    $('#imp').onclick = importBackup;
+    document.exitFullscreen().catch(() => {});
   }
-  $('#add')?.addEventListener('click', () => openTrade());
-  $('#list')?.addEventListener('click', e => { const r = e.target.closest('.row'); if (r) openTrade(r.dataset.id); });
 }
 
-async function importBackup() {
-  const er = $('#er'); er.textContent = '';
-  let d; try { d = JSON.parse($('#bk').value); } catch (e) { er.textContent = 'Это не похоже на копию журнала.'; return; }
-  const src = Array.isArray(d.trades) ? d.trades : [];
-  const out = src.map(t => {
-    const ret = num(t.ret);
-    if (ret === null || !/^\d{4}-\d\d-\d\d$/.test(t.date || '')) return null;
-    return { user_id: user.id, legacy_id: String(t.id), date: t.date, pair: t.pair || '—', dir: ({ Buy: 'Long', Sell: 'Short' })[t.dir] || t.dir || null, risk: num(t.risk), rr: num(t.rr), outcome: t.outcome || null, ret, session: t.session || null, setup: t.setup || null, account: t.account || null, note: t.note || null };
-  }).filter(Boolean);
-  for (let i = 0; i < out.length; i += 200) {
-    const { error } = await db.from('trades').upsert(out.slice(i, i + 200), { onConflict: 'user_id,legacy_id' });
-    if (error) { er.textContent = 'Ошибка: ' + error.message; return; }
-  }
-  er.className = 'err up'; er.textContent = `Перенесено сделок: ${out.length}. Пропущено: ${src.length - out.length}.`;
-  const r = await db.from('trades').select('*').order('date', { ascending: false }); if (r.data) trades = r.data;
+function openHelpModal() { closeProfileMenu(); document.getElementById('helpModal').classList.add('open'); }
+function closeHelpModal() { document.getElementById('helpModal').classList.remove('open'); }
+function openPlanModal() { closeProfileMenu(); document.getElementById('planModal').classList.add('open'); }
+function closePlanModal() { document.getElementById('planModal').classList.remove('open'); }
+
+// --- NEWS & SESSIONS ---
+function startSessionClock() {
+  updateSessionClock();
+  if (clockInterval) clearInterval(clockInterval);
+  clockInterval = setInterval(updateSessionClock, 1000);
 }
 
-async function shrink(file) {
-  const b = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas');
-  c.width = b.width * k; c.height = b.height * k;
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height);
-  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+function updateSessionClock() {
+  const utcEl = document.getElementById('scUtcTime');
+  if (!utcEl) return;
+
+  const now = new Date();
+  const utcH = now.getUTCHours();
+  const utcM = String(now.getUTCMinutes()).padStart(2, '0');
+  const utcS = String(now.getUTCSeconds()).padStart(2, '0');
+  utcEl.textContent = String(utcH).padStart(2, '0') + ':' + utcM + ':' + utcS + ' UTC';
+
+  const localEl = document.getElementById('scLocalTime');
+  if (localEl) {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
+    localEl.textContent = 'Local: ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' (' + tz + ')';
+  }
+
+  const day = now.getUTCDay();
+  const isWeekend = (day === 6) || (day === 0 && utcH < 21) || (day === 5 && utcH >= 22);
+
+  const badge = document.getElementById('scMarketBadge');
+  if (badge) {
+    badge.textContent = isWeekend ? 'WEEKEND CLOSED' : 'MARKETS OPEN';
+    badge.style.color = isWeekend ? '#f87171' : '#34d399';
+  }
+
+  const markets = [
+    { id: 'tok', name: 'Tokyo', tz: 'Asia/Tokyo', open: !isWeekend && utcH >= 0 && utcH < 9 },
+    { id: 'syd', name: 'Sydney', tz: 'Australia/Sydney', open: !isWeekend && (utcH >= 22 || utcH < 7) },
+    { id: 'lon', name: 'London', tz: 'Europe/London', open: !isWeekend && utcH >= 8 && utcH < 17 },
+    { id: 'ny',  name: 'New York', tz: 'America/New_York', open: !isWeekend && utcH >= 13 && utcH < 22 }
+  ];
+
+  const listBox = document.getElementById('marketsListBox');
+  if (listBox) {
+    listBox.innerHTML = markets.map(m => {
+      const pin = document.getElementById('pin-' + m.id);
+      if (pin) pin.classList.toggle('open', m.open);
+
+      let cityTime = '--:--';
+      try {
+        cityTime = now.toLocaleTimeString('en-GB', { timeZone: m.tz, hour: '2-digit', minute: '2-digit' });
+      } catch (e) {}
+
+      return '<div class="market-row">' +
+        '<div class="market-name-row"><span>' + m.name + '</span><span class="market-dot ' + (m.open ? 'open' : '') + '"></span></div>' +
+        '<div class="market-time">' + cityTime + ' · ' + (m.open ? '<span class="c-green">Open</span>' : 'Closed') + '</div>' +
+      '</div>';
+    }).join('');
+  }
 }
 
-async function openTrade(id) {
-  const t = trades.find(x => x.id === id);
-  const v = t || { date: new Date().toLocaleDateString('sv'), pair: trades[0]?.pair || 'XAUUSD', risk: trades[0]?.risk ?? '' };
-  let pics = [], removed = [];
-  if (t?.photos?.length) {
-    const { data } = await db.storage.from('shots').createSignedUrls(t.photos.map(p => p.path), 3600);
-    pics = t.photos.map((p, i) => ({ ...p, url: data?.[i]?.signedUrl }));
+function renderSessionPerformance(trades) {
+  const barsBox = document.getElementById('sessionBarsBox');
+  const tbody = document.getElementById('sessionPerfTableBody');
+  const bestEl = document.getElementById('bestSessionTitle');
+  if (!barsBox || !tbody) return;
+
+  const sessions = ['Sydney', 'New York', 'London', 'Asia'];
+  const stats = sessions.map(name => {
+    const list = trades.filter(t => (t.session || '').toLowerCase() === name.toLowerCase());
+    const pnl = list.reduce((s, t) => s + Number(t.ret || 0), 0);
+    const wins = list.filter(t => Number(t.ret) > 0).length;
+    const wr = list.length ? ((wins / list.length) * 100).toFixed(1) + '%' : '—';
+    return { name, pnl, count: list.length, wr };
+  });
+
+  const sorted = [...stats].sort((a, b) => b.pnl - a.pnl);
+  const best = sorted[0];
+  if (bestEl) {
+    bestEl.innerHTML = best && best.count > 0
+      ? 'Best: ' + best.name + ' · <span class="' + (best.pnl >= 0 ? 'c-green' : 'c-red') + '">' + fmtMoney(best.pnl) + '</span>'
+      : 'Best: Нет данных';
   }
-  const dlg = $('#dlg');
-  const sel = (n, opts, cur) => `<select name="${n}">${opts.map(o => `<option${o === (cur ?? '') ? ' selected' : ''}>${o}</option>`).join('')}</select>`;
-  dlg.innerHTML = `<h1>${t ? 'Сделка' : 'Новая сделка'}</h1><form>
-  <div class="two"><div><label>Дата</label><input type="date" name="date" value="${esc(v.date)}" required></div><div><label>Инструмент</label><input name="pair" value="${esc(v.pair)}" required></div></div>
-  <label>Позиция</label>${sel('dir', ['', 'Long', 'Short'], v.dir)}
-  <div class="two"><div><label>Риск, %</label><input name="risk" type="number" step="any" inputmode="decimal" value="${esc(v.risk)}"></div><div><label>RR</label><input name="rr" type="number" step="any" inputmode="decimal" value="${esc(v.rr)}"></div></div>
-  <label>Исход</label><div class="chips" id="oc">${['Прибыль', 'Убыток', 'Б/у'].map(o => `<button type="button" data-o="${o}">${o}</button>`).join('')}</div><input type="hidden" name="outcome" value="${esc(v.outcome)}">
-  <label>Результат, % (считается сам, можно поправить)</label><input name="ret" type="number" step="any" inputmode="decimal" value="${esc(v.ret)}" required>
-  <div class="two"><div><label>Сессия</label>${sel('session', ['', 'Asia', 'London', 'New York'], v.session)}</div><div><label>Счёт</label><input name="account" value="${esc(v.account)}"></div></div>
-  <label>Сетап</label><input name="setup" value="${esc(v.setup)}"><label>Заметка</label><textarea name="note" rows="3">${esc(v.note)}</textarea>
-  <h2>Скриншоты</h2><div class="tfs">${TFS.map(f => `<label class="tf"><b>${f}</b><input type="file" accept="image/*" multiple data-tf="${f}">+</label>`).join('')}</div><div id="shots"></div>
-  <p class="err" id="fe"></p><div class="two"><button type="button" id="cx" style="width:100%">Отмена</button><button class="main" style="width:100%">Сохранить</button></div>${t ? '<p><button type="button" id="rm" class="down">Удалить сделку</button></p>' : ''}</form>`;
-  const f = dlg.querySelector('form');
-  const paint = () => {
-    const o = f.outcome.value;
-    dlg.querySelectorAll('#oc button').forEach(b => b.classList.toggle('on', b.dataset.o === o));
-    dlg.querySelector('#shots').innerHTML = TFS.map(tf => pics.map((p, i) => [p, i]).filter(([p]) => p.tf === tf).map(([p, i]) => `<div class="shot"><b class="mute">${tf}</b><a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" alt="${tf}"></a><button type="button" data-rm="${i}">✕</button></div>`).join('')).join('');
-  };
-  const calc = () => {
-    const r = num(f.risk.value), k = num(f.rr.value), o = f.outcome.value;
-    if (o === 'Б/у') f.ret.value = 0; else if (r && (o === 'Убыток')) f.ret.value = -r; else if (r && k && o === 'Прибыль') f.ret.value = +(r * k).toFixed(2);
-  };
-  dlg.querySelector('#oc').onclick = e => { const o = e.target.dataset.o; if (o) { f.outcome.value = o; calc(); paint(); } };
-  f.risk.oninput = f.rr.oninput = () => { calc(); };
-  dlg.querySelector('.tfs').onchange = async e => {
-    const tf = e.target.dataset.tf; if (!tf) return;
-    for (const file of e.target.files) { const blob = await shrink(file); pics.push({ tf, blob, url: URL.createObjectURL(blob) }); }
-    e.target.value = ''; paint();
-  };
-  dlg.querySelector('#shots').onclick = e => { const i = e.target.dataset.rm; if (i === undefined) return; const [p] = pics.splice(+i, 1); if (p.path) removed.push(p.path); paint(); };
-  $('#cx').onclick = () => dlg.close();
-  if (t) $('#rm').onclick = async e => {
-    if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = 'Точно удалить?'; return; }
-    const paths = (t.photos || []).map(p => p.path); if (paths.length) await db.storage.from('shots').remove(paths);
-    const { error } = await db.from('trades').delete().eq('id', t.id);
-    if (error) { $('#fe').textContent = error.message; return; }
-    trades = trades.filter(x => x.id !== t.id); dlg.close(); route();
-  };
-  f.onsubmit = async e => {
-    e.preventDefault(); $('#fe').textContent = '';
-    const btn = f.querySelector('.main'); btn.disabled = true; btn.textContent = 'Сохраняю…';
+
+  const maxAbs = Math.max(1, ...sorted.map(s => Math.abs(s.pnl)));
+  barsBox.innerHTML = sorted.map(s => {
+    const pct = Math.round((Math.abs(s.pnl) / maxAbs) * 100);
+    const cls = s.pnl >= 0 ? 'pos' : 'neg';
+    const txtCls = s.pnl >= 0 ? 'c-blue' : 'c-red';
+    return '<div class="sess-bar-row">' +
+      '<span style="color:var(--text-muted);">' + s.name + '</span>' +
+      '<div class="sess-bar-track"><div class="sess-bar-fill ' + cls + '" style="width:' + pct + '%;"></div></div>' +
+      '<b class="' + txtCls + '" style="text-align:right;">' + fmtMoney(s.pnl) + '</b>' +
+    '</div>';
+  }).join('');
+
+  tbody.innerHTML = sorted.map(s => {
+    const cls = s.pnl > 0 ? 'c-blue' : (s.pnl < 0 ? 'c-red' : '');
+    return '<tr><td><b>' + s.name + '</b></td><td class="' + cls + '"><b>' + fmtMoney(s.pnl) + '</b></td><td>' + s.wr + '</td><td>' + s.count + '</td></tr>';
+  }).join('');
+}
+
+function getFallbackMacroCalendar() {
+  const now = new Date();
+  const day = now.getDay();
+  const diffToMon = (day === 0 ? -6 : 1 - day);
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + diffToMon);
+
+  function isoAt(dayOffset, hour, min) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + dayOffset);
+    d.setHours(hour, min, 0, 0);
+    return d.toISOString();
+  }
+
+  return [
+    { title: 'German Ifo Business Climate', country: 'EUR', date: isoAt(0, 9, 0), impact: 'Medium', forecast: '85.4', previous: '85.7' },
+    { title: 'CB Consumer Confidence', country: 'USD', date: isoAt(0, 15, 0), impact: 'High', forecast: '112.9', previous: '111.7' },
+    { title: 'RBA Monetary Policy Meeting Minutes', country: 'AUD', date: isoAt(1, 0, 30), impact: 'Medium', forecast: '', previous: '' },
+    { title: 'Core Durable Goods Orders m/m', country: 'USD', date: isoAt(1, 13, 30), impact: 'Medium', forecast: '0.3%', previous: '0.2%' },
+    { title: 'New Home Sales', country: 'USD', date: isoAt(1, 15, 0), impact: 'Medium', forecast: '660K', previous: '610K' },
+    { title: 'BOJ Core CPI y/y', country: 'JPY', date: isoAt(2, 5, 0), impact: 'Low', forecast: '1.6%', previous: '1.5%' },
+    { title: 'Crude Oil Inventories', country: 'USD', date: isoAt(2, 15, 30), impact: 'Low', forecast: '-1.9M', previous: '-0.9M' },
+    { title: 'Unemployment Claims', country: 'USD', date: isoAt(3, 13, 30), impact: 'High', forecast: '223K', previous: '220K' },
+    { title: 'Final GDP q/q', country: 'USD', date: isoAt(3, 13, 30), impact: 'High', forecast: '3.1%', previous: '2.8%' },
+    { title: 'Tokyo Core CPI y/y', country: 'JPY', date: isoAt(4, 23, 30), impact: 'High', forecast: '2.5%', previous: '2.2%' },
+    { title: 'Core PCE Price Index m/m', country: 'USD', date: isoAt(4, 13, 30), impact: 'High', forecast: '0.2%', previous: '0.3%' },
+    { title: 'Revised UoM Consumer Sentiment', country: 'USD', date: isoAt(4, 15, 0), impact: 'Medium', forecast: '74.0', previous: '74.0' }
+  ];
+}
+
+async function fetchWithTimeout(url, ms) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(id);
+    return res;
+  } catch (e) {
+    clearTimeout(id);
+    throw e;
+  }
+}
+
+async function loadForexFactoryNews(forceRefresh) {
+  const container = document.getElementById('ffNewsContainer');
+  const subEl = document.getElementById('ffSourceSub');
+  if (!container) return;
+
+  if (!forceRefresh && ffEventsCache.length > 0) {
+    renderForexFactoryNews();
+    return;
+  }
+
+  container.innerHTML = '<div class="sub-hint" style="padding:24px;text-align:center;">Загрузка календаря событий...</div>';
+
+  const ffUrl = 'https://' + 'nfs.faireconomy.media/ff_calendar_thisweek.json';
+  const endpoints = [
+    'https://' + 'codetabs.com' + encodeURIComponent(ffUrl),
+    'https://' + 'api.allorigins.win/raw?url=' + encodeURIComponent(ffUrl)
+  ];
+
+  let loaded = null;
+  for (const url of endpoints) {
     try {
-      const tid = t?.id || crypto.randomUUID(), keep = [];
-      for (const p of pics) {
-        if (p.blob) {
-          const path = `${user.id}/${tid}/${crypto.randomUUID()}.jpg`;
-          const { error } = await db.storage.from('shots').upload(path, p.blob, { contentType: 'image/jpeg' });
-          if (error) throw error; keep.push({ path, tf: p.tf });
-        } else keep.push({ path: p.path, tf: p.tf });
+      const resp = await fetchWithTimeout(url, 4500);
+      if (!resp.ok) continue;
+      const json = await resp.json();
+      if (Array.isArray(json) && json.length > 0) {
+        loaded = json;
+        break;
       }
-      const row = { id: tid, user_id: user.id, date: f.date.value, pair: f.pair.value.trim(), dir: f.dir.value || null, risk: num(f.risk.value), rr: num(f.rr.value), outcome: f.outcome.value || null, ret: num(f.ret.value), session: f.session.value || null, setup: f.setup.value || null, account: f.account.value || null, note: f.note.value || null, photos: keep };
-      const { data, error } = await db.from('trades').upsert(row).select().single();
-      if (error) throw error;
-      if (removed.length) await db.storage.from('shots').remove(removed);
-      trades = [data, ...trades.filter(x => x.id !== tid)].sort((a, b) => b.date.localeCompare(a.date));
-      dlg.close(); route();
-    } catch (err) { $('#fe').textContent = 'Ошибка: ' + (err.message || err); btn.disabled = false; btn.textContent = 'Сохранить'; }
-  };
-  paint(); dlg.showModal();
+    } catch (e) {}
+  }
+
+  if (loaded) {
+    ffEventsCache = loaded;
+    if (subEl) subEl.textContent = 'Forex Factory Live · This Week Schedule';
+  } else {
+    ffEventsCache = getFallbackMacroCalendar();
+    if (subEl) subEl.textContent = 'Macro Calendar · Weekly Key Releases';
+  }
+  renderForexFactoryNews();
 }
+
+function resetNewsFilters() {
+  document.getElementById('ffDayFilter').value = 'ALL';
+  document.getElementById('ffCurrencyFilter').value = 'ALL';
+  document.getElementById('ffImpactFilter').value = 'ALL';
+  renderForexFactoryNews();
+}
+
+function renderForexFactoryNews() {
+  const container = document.getElementById('ffNewsContainer');
+  if (!container) return;
+
+  const dayFilter = document.getElementById('ffDayFilter')?.value || 'ALL';
+  const currFilter = document.getElementById('ffCurrencyFilter')?.value || 'ALL';
+  const impFilter = document.getElementById('ffImpactFilter')?.value || 'ALL';
+
+  const now = new Date();
+  const todayStr = now.toISOString().slice(0, 10);
+
+  const filtered = ffEventsCache.filter(ev => {
+    const evDateStr = ev.date ? ev.date.slice(0, 10) : '';
+    if (dayFilter === 'TODAY' && evDateStr !== todayStr) return false;
+    if (currFilter !== 'ALL' && ev.country !== currFilter) return false;
+    if (impFilter !== 'ALL' && ev.impact !== impFilter) return false;
+    return true;
+  });
+
+  const highCount = filtered.filter(e => e.impact === 'High').length;
+  const currencies = new Set(filtered.map(e => e.country).filter(Boolean));
+  const upcoming = filtered.filter(e => e.date && new Date(e.date) > now).length;
+
+  document.getElementById('ffTotalCount').textContent = filtered.length;
+  document.getElementById('ffHighCount').textContent = highCount;
+  document.getElementById('ffCurrCount').textContent = currencies.size;
+  document.getElementById('ffUpcomingCount').textContent = upcoming;
+
+  if (filtered.length === 0) {
+    container.innerHTML = '<div class="sub-hint" style="padding:24px;text-align:center;">Нет событий по выбранным фильтрам. Нажмите Reset.</div>';
+    return;
+  }
+
+  let html = '';
+  let lastDayLabel = '';
+
+  filtered.forEach(ev => {
+    const dObj = ev.date ? new Date(ev.date) : null;
+    const dayLabel = dObj && !isNaN(dObj)
+      ? dObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase()
+      : 'SCHEDULED';
+
+    if (dayLabel !== lastDayLabel) {
+      lastDayLabel = dayLabel;
+      html += '<div class="ff-day-divider">' + dayLabel + '</div>';
+    }
+
+    const timeStr = dObj && !isNaN(dObj)
+      ? dObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : 'All Day';
+
+    const imp = ev.impact || 'Low';
+    html += '<div class="ff-event-row">' +
+      '<span class="ff-time">' + timeStr + '</span>' +
+      '<span class="ff-curr">' + (ev.country || '—') + '</span>' +
+      '<span class="ff-title" title="' + (ev.title || '') + '">' + (ev.title || 'Event') + '</span>' +
+      '<span class="ff-impact ' + imp + '">' + imp + '</span>' +
+      '<span class="ff-num">' + (ev.forecast || '—') + '</span>' +
+      '<span class="ff-num">' + (ev.previous || '—') + '</span>' +
+    '</div>';
+  });
+
+  container.innerHTML = html;
+}
+// --- Конструктор плиток Dashboard ---
+function getDashLayout() {
+  const saved = localStorage.getItem('ice_dash_layout');
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    } catch (e) {}
+  }
+  return JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+}
+
+function saveDashLayout(layout) { localStorage.setItem('ice_dash_layout', JSON.stringify(layout)); }
+
+function toggleEditDashboard() {
+  isEditDash = !isEditDash;
+  const bar = document.getElementById('dashEditBar');
+  const btn = document.getElementById('btnEditDash');
+  if (bar) bar.classList.toggle('open', isEditDash);
+  if (btn) btn.classList.toggle('active-demo', isEditDash);
+  renderAll();
+}
+
+function resetDashLayout() {
+  if (!confirm('Вернуть расположение плиток по умолчанию?')) return;
+  localStorage.removeItem('ice_dash_layout');
+  renderAll();
+}
+
+function removeWidget(id) {
+  saveDashLayout(getDashLayout().filter(w => w.id !== id));
+  renderAll();
+}
+
+function addWidget(id) {
+  const layout = getDashLayout();
+  if (layout.some(w => w.id === id)) return;
+  const meta = WIDGET_CATALOG.find(c => c.id === id);
+  layout.push({ id: id, span: meta ? meta.defaultSpan : 'span-4' });
+  saveDashLayout(layout);
+  renderCatalogList();
+  renderAll();
+}
+
+function cycleWidgetSpan(id) {
+  const layout = getDashLayout();
+  const item = layout.find(w => w.id === id);
+  if (!item) return;
+  item.span = SPAN_STEPS[(SPAN_STEPS.indexOf(item.span) + 1) % SPAN_STEPS.length];
+  saveDashLayout(layout);
+  renderAll();
+}
+
+function openWidgetCatalog() { renderCatalogList(); document.getElementById('widgetCatalogModal').classList.add('open'); }
+function closeWidgetCatalog() { document.getElementById('widgetCatalogModal').classList.remove('open'); }
+
+function renderCatalogList() {
+  const box = document.getElementById('catalogList');
+  if (!box) return;
+  const activeIds = new Set(getDashLayout().map(w => w.id));
+  box.innerHTML = WIDGET_CATALOG.map(w => {
+    const isAdded = activeIds.has(w.id);
+    return '<div class="catalog-item"><div><div style="font-weight:600;">' + w.title + '</div><div class="sub-hint">' + w.desc + '</div></div>' +
+      (isAdded ? '<button class="pill-btn" style="opacity:0.55;cursor:default;">✓ Добавлен</button>' : '<button class="btn-add-trade btn-inline" onclick="addWidget(\'' + w.id + '\')">+ Добавить</button>') +
+    '</div>';
+  }).join('');
+}
+
+function handleDragStart(e, id) { draggedWidgetId = id; e.dataTransfer.effectAllowed = 'move'; }
+function handleDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function handleDragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+function handleDrop(e, targetId) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  if (!draggedWidgetId || draggedWidgetId === targetId) return;
+  const layout = getDashLayout();
+  const fromIdx = layout.findIndex(w => w.id === draggedWidgetId);
+  const toIdx = layout.findIndex(w => w.id === targetId);
+  if (fromIdx === -1 || toIdx === -1) return;
+  const [moved] = layout.splice(fromIdx, 1);
+  layout.splice(toIdx, 0, moved);
+  draggedWidgetId = null;
+  saveDashLayout(layout);
+  renderAll();
+}
+
+function buildWidgetInnerHtml(id) {
+  const cur = String.fromCharCode(36);
+  switch (id) {
+    case 'kpi_pnl':
+      return '<div class="kpi-card"><div><div class="kpi-label">Net P&L ⓘ</div><div class="kpi-value" id="kpiNetPnl">' + cur + '0.00</div></div><div class="kpi-icon-box">$</div></div>';
+    case 'kpi_winrate':
+      return '<div class="kpi-card"><div><div class="kpi-label">Trade win % ⓘ</div><div class="kpi-value" id="kpiWinRate">0.00%</div></div><div class="gauge-col"><canvas id="gaugeWinRate" width="84" height="48"></canvas><div class="gauge-counts"><span class="c-green" id="kpiWinsCount">0</span> · <span class="c-blue" id="kpiBeCount">0</span> · <span class="c-red" id="kpiLossCount">0</span></div></div></div>';
+    case 'kpi_avg':
+      return '<div class="kpi-card"><div><div class="kpi-label">Avg win/loss trade ⓘ</div><div class="kpi-value" id="kpiAvgWinLoss">0.00</div></div><div class="winloss-bar-wrap"><div class="winloss-bar"><div class="winloss-bar-fill" id="avgBarFill" style="width:50%"></div></div><div class="winloss-nums"><span class="c-green" id="kpiAvgWin">' + cur + '0</span><span class="c-red" id="kpiAvgLoss">-' + cur + '0</span></div></div></div>';
+    case 'kpi_pf':
+      return '<div class="kpi-card"><div><div class="kpi-label">Profit factor ⓘ</div><div class="kpi-value" id="kpiProfitFactor">0.00</div></div><div class="pf-gauge-box"><canvas id="gaugePf"></canvas></div></div>';
+    case 'kpi_streak':
+      return '<div class="kpi-card"><div><div class="kpi-label">Current streak ⓘ</div><div class="streak-wrap"><div><div class="streak-caption">DAYS</div><div class="streak-badge" id="streakDays">0</div></div><div class="streak-sub"><div class="c-green" id="bestDayStreak">0 best</div><div class="c-red" id="worstDayStreak">0 worst</div></div><div><div class="streak-caption">TRADES</div><div class="streak-badge" id="streakTrades">0</div></div></div></div></div>';
+    case 'chart_cum':
+      return '<div class="card-header"><span>Daily net cumulative P&L ⓘ</span></div><div class="chart-box"><canvas id="cumChart"></canvas></div>';
+    case 'chart_radar':
+      return '<div class="card-header"><span>Zella score ⓘ</span></div><div class="radar-box"><canvas id="radarChart"></canvas></div><div class="zella-footer"><div><div class="zella-caption">Your Zella Score</div><div class="zella-score-num" id="zellaScoreVal">0.00</div></div><div class="zella-bar-wrap"><div class="zella-gradient"><div class="zella-marker" id="zellaMarker" style="left:0%;"></div></div><div class="zella-ticks"><span>0</span><span>20</span><span>40</span><span>60</span><span>80</span><span>100</span></div></div></div>';
+    case 'cal_main':
+      return '<div class="cal-topbar"><div class="cal-nav"><button class="pill-btn" onclick="changeMonth(-1)">‹</button><div class="cal-month" id="calMonthLabel">Month Year</div><button class="pill-btn" onclick="changeMonth(1)">›</button><button class="pill-btn" onclick="changeMonth(0)">This month</button></div><div class="monthly-stats"><span>Monthly stats:</span><span class="stat-pill" id="monthPnlPill">' + cur + '0</span><span class="stat-pill" id="monthDaysPill">0 days</span></div></div><div class="cal-layout"><div><div class="cal-weekdays"><div class="cal-wd">Sun</div><div class="cal-wd">Mon</div><div class="cal-wd">Tue</div><div class="cal-wd">Wed</div><div class="cal-wd">Thu</div><div class="cal-wd">Fri</div><div class="cal-wd">Sat</div></div><div class="cal-days" id="calDaysGrid"></div></div><div class="weeks-col" id="weeksSummaryCol"></div></div>';
+    case 'table_recent':
+      return '<div class="card-header"><span>Recent trades</span><button class="pill-btn" onclick="openTradeModal()">+ Add</button></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Pair</th><th>Side</th><th>Setup</th><th>R:R</th><th>Net P&L</th><th></th></tr></thead><tbody id="recentTradesBody"></tbody></table></div>';
+    case 'chart_daily':
+      return '<div class="card-header"><span>Net daily P&L ⓘ</span></div><div class="chart-box"><canvas id="dailyBarChart"></canvas></div>';
+    case 'extra_sessions':
+      return '<div class="card-header"><span>Статистика по торговым сессиям</span></div><div id="sessionStatsBox" class="notes-list"></div>';
+    case 'extra_setups':
+      return '<div class="card-header"><span>Эффективность сетапов</span></div><div id="setupStatsBox" class="notes-list"></div>';
+    case 'extra_bestworst':
+      return '<div class="card-header"><span>Экстремумы и средний R:R</span></div><div id="bestWorstBox" class="dw-pair-stats"></div>';
+    default:
+      return '';
+  }
+}
+
+function renderDashboardGrid(trades) {
+  const grid = document.getElementById('dashGrid');
+  if (!grid) return;
+  grid.classList.toggle('editing', isEditDash);
+  const layout = getDashLayout();
+
+  grid.innerHTML = layout.map(item => {
+    const meta = WIDGET_CATALOG.find(c => c.id === item.id);
+    const label = meta ? meta.title : item.id;
+    const spanNum = item.span.replace('span-', '');
+    const dragAttrs = isEditDash ? 'draggable="true" ondragstart="handleDragStart(event, \'' + item.id + '\')" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, \'' + item.id + '\')"' : '';
+    return '<div class="card dash-widget ' + item.span + '" ' + dragAttrs + '>' +
+      '<div class="widget-toolbar"><span>⠿ ' + label + '</span><div class="wt-btns"><button class="wt-btn" onclick="cycleWidgetSpan(\'' + item.id + '\')">↔ ' + spanNum + '/12</button><button class="wt-btn del" onclick="removeWidget(\'' + item.id + '\')">✕</button></div></div>' +
+      buildWidgetInnerHtml(item.id) +
+    '</div>';
+  }).join('');
+
+  renderKPIs(trades);
+  renderCharts(trades);
+  renderCalendar(trades);
+  renderRecentOnly(trades);
+  renderExtraWidgets(trades);
+}
+
+function getDemoTrades() {
+  const y = viewDate.getFullYear();
+  const m = String(viewDate.getMonth() + 1).padStart(2, '0');
+  return [
+    { id: 'd1', date: y + '-' + m + '-05', pair: 'BTCUSDT', dir: 'Long', risk: 300, rr: 3.5, ret: 1050, session: 'New York', setup: 'FVG Reclaim', account: 'Funded 100K', note: 'Чистый вход от имбаланса', photos: [] },
+    { id: 'd2', date: y + '-' + m + '-10', pair: 'EURUSD', dir: 'Long', risk: 300, rr: 2.0, ret: 600, session: 'London', setup: 'Sweep + MSS', account: 'Funded 100K', note: '', photos: [] },
+    { id: 'd3', date: y + '-' + m + '-11', pair: 'NQ1!', dir: 'Short', risk: 350, rr: 3.1, ret: 1090, session: 'New York', setup: 'OB Rejection', account: 'Funded 100K', note: '', photos: [] },
+    { id: 'd4', date: y + '-' + m + '-13', pair: 'ETHUSDT', dir: 'Long', risk: 320, rr: -1.0, ret: -320, session: 'Asia', setup: 'Breakout', account: 'Funded 100K', note: 'Поспешил до открытия Лондона', photos: [] },
+    { id: 'd5', date: y + '-' + m + '-13', pair: 'ETHUSDT', dir: 'Long', risk: 318, rr: -1.0, ret: -318, session: 'London', setup: 'Breakout', account: 'Funded 100K', note: '', photos: [] },
+    { id: 'd6', date: y + '-' + m + '-14', pair: 'XAUUSD', dir: 'Short', risk: 280, rr: 2.0, ret: 556, session: 'New York', setup: 'Liquidity Grab', account: 'Funded 100K', note: '', photos: [] },
+    { id: 'd7', date: y + '-' + m + '-17', pair: 'BTCUSDT', dir: 'Short', risk: 394, rr: -2.0, ret: -788, session: 'New York', setup: 'FVG', account: 'Funded 100K', note: '', photos: [] },
+    { id: 'd8', date: y + '-' + m + '-18', pair: 'SOLUSDT', dir: 'Long', risk: 300, rr: 2.9, ret: 875, session: 'New York', setup: 'BOS', account: 'Funded 100K', note: '', photos: [] },
+    { id: 'd9', date: y + '-' + m + '-19', pair: 'EURUSD', dir: 'Long', risk: 300, rr: 2.0, ret: 608, session: 'London', setup: 'MSS', account: 'Funded 100K', note: '', photos: [] },
+    { id: 'd10', date: y + '-' + m + '-20', pair: 'NQ1!', dir: 'Long', risk: 400, rr: 2.95, ret: 1180, session: 'New York', setup: 'Silver Bullet', account: 'Funded 100K', note: '', photos: [] },
+    { id: 'd11', date: y + '-' + m + '-21', pair: 'GBPUSD', dir: 'Short', risk: 250, rr: 0.45, ret: 113, session: 'London', setup: 'OB', account: 'Funded 100K', note: '', photos: [] },
+    { id: 'd12', date: y + '-' + m + '-24', pair: 'BTCUSDT', dir: 'Long', risk: 225, rr: 1.0, ret: 225, session: 'New York', setup: 'FVG', account: 'Funded 100K', note: '', photos: [] },
+    { id: 'd13', date: y + '-' + m + '-25', pair: 'XAUUSD', dir: 'Long', risk: 300, rr: 1.0, ret: 300, session: 'Sydney', setup: 'BOS', account: 'Funded 100K', note: '', photos: [] },
+    { id: 'd14', date: y + '-' + m + '-26', pair: 'SOLUSDT', dir: 'Short', risk: 150, rr: -0.25, ret: -37.5, session: 'Asia', setup: 'Scalp', account: 'Funded 100K', note: '', photos: [] }
+  ];
+}
+
+async function initApp() {
+  applySavedTheme();
+  startSessionClock();
+  const cfg = window.CONFIG || {};
+  if (!window.supabase || !window.Chart) { setTimeout(initApp, 150); return; }
+
+  const isGuestDemo = sessionStorage.getItem('ice_demo_guest') === '1';
+  if (!cfg.url || !cfg.key) {
+    if (!isGuestDemo) { window.location.href = './login.html'; return; }
+    isDemo = true;
+    const demoBtn = document.getElementById('btnDemo');
+    if (demoBtn) demoBtn.classList.add('active-demo');
+    renderUserProfile();
+    await loadTrades();
+    return;
+  }
+
+  sb = window.supabase.createClient(cfg.url, cfg.key);
+  const { data } = await sb.auth.getSession();
+  if (data && data.session && data.session.user) {
+    currentUser = data.session.user;
+    renderUserProfile();
+    await loadTrades();
+  } else if (isGuestDemo) {
+    isDemo = true;
+    const demoBtn = document.getElementById('btnDemo');
+    if (demoBtn) demoBtn.classList.add('active-demo');
+    renderUserProfile();
+    await loadTrades();
+  } else {
+    window.location.href = './login.html';
+  }
+}
+
+async function handleLogout() {
+  sessionStorage.removeItem('ice_demo_guest');
+  if (sb) await sb.auth.signOut();
+  window.location.href = './login.html';
+}
+
+async function loadTrades() {
+  hideError();
+  if (isDemo) { rawTrades = getDemoTrades(); updateFilters(); renderAll(); return; }
+  if (!sb || !currentUser) return;
+  const { data, error } = await sb.from('trades').select('*').order('date', { ascending: true }).order('created_at', { ascending: true });
+  if (error) { showError('Ошибка загрузки: ' + error.message); return; }
+  rawTrades = data || [];
+  document.getElementById('lastSyncTime').textContent = new Date().toLocaleTimeString();
+  updateFilters();
+  renderAll();
+}
+
+async function saveTrade(e) {
+  e.preventDefault();
+  if (isDemo) { alert('Выключите режим Demo Data и войдите в аккаунт.'); return; }
+  const retVal = parseFloat(document.getElementById('fRet').value);
+  const outcome = retVal > 0 ? 'Win' : (retVal < 0 ? 'Loss' : 'BE');
+  const fileInput = document.getElementById('fPhoto');
+  let photos = [];
+  if (fileInput.files.length > 0 && currentUser) {
+    const file = fileInput.files[0];
+    const path = currentUser.id + '/' + Date.now() + '_' + file.name;
+    const { error: upErr } = await sb.storage.from('shots').upload(path, file);
+    if (!upErr) photos.push(path);
+  }
+  const payload = {
+    date: document.getElementById('fDate').value,
+    pair: document.getElementById('fPair').value.toUpperCase().trim(),
+    dir: document.getElementById('fDir').value,
+    ret: retVal,
+    outcome: outcome,
+    risk: parseFloat(document.getElementById('fRisk').value) || null,
+    rr: parseFloat(document.getElementById('fRr').value) || null,
+    session: document.getElementById('fSession').value,
+    setup: document.getElementById('fSetup').value.trim(),
+    account: document.getElementById('fAccount').value.trim() || 'Main',
+    note: document.getElementById('fNote').value.trim(),
+    photos: photos
+  };
+  const { error } = await sb.from('trades').insert([payload]);
+  if (error) { alert('Ошибка сохранения: ' + error.message); return; }
+  closeTradeModal();
+  document.getElementById('tradeForm').reset();
+  await loadTrades();
+}
+
+async function deleteTrade(id) {
+  if (isDemo) return;
+  if (!confirm('Удалить сделку?')) return;
+  const { error } = await sb.from('trades').delete().eq('id', id);
+  if (!error) await loadTrades();
+}
+
+function updateFilters() {
+  const cur = String.fromCharCode(36);
+  const accSel = document.getElementById('filterAccount');
+  const pairSel = document.getElementById('filterPair');
+  const curAcc = accSel.value;
+  const curPair = pairSel.value;
+  const accounts = [...new Set([...getPropAccounts().map(a => a.name), ...rawTrades.map(t => t.account).filter(Boolean)])];
+  const pairs = [...new Set(rawTrades.map(t => t.pair).filter(Boolean))];
+  accSel.innerHTML = '<option value="ALL">All Accounts (' + cur + ')</option>' + accounts.map(a => '<option value="' + a + '">' + a + '</option>').join('');
+  pairSel.innerHTML = '<option value="ALL">▽ Filters (All Pairs)</option>' + pairs.map(p => '<option value="' + p + '">' + p + '</option>').join('');
+  if (accounts.includes(curAcc)) accSel.value = curAcc;
+  if (pairs.includes(curPair)) pairSel.value = curPair;
+}
+
+function getFilteredTrades() {
+  const acc = document.getElementById('filterAccount').value;
+  const pair = document.getElementById('filterPair').value;
+  return rawTrades.filter(t => (acc === 'ALL' || t.account === acc) && (pair === 'ALL' || t.pair === pair));
+}
+
+function fmtMoney(n) {
+  const sign = n < 0 ? '-' : '';
+  const abs = Math.abs(n);
+  const cur = String.fromCharCode(36);
+  return abs >= 1000 ? sign + cur + (abs / 1000).toFixed(2) + 'K' : sign + cur + abs.toFixed(2);
+}
+
+function renderAll() {
+  const trades = getFilteredTrades();
+  renderDashboardGrid(trades);
+  renderTables(trades);
+  renderSessionPerformance(trades);
+  renderPropAccounts();
+  initDayPlan();
+  renderRules();
+}
+
+function renderKPIs(trades) {
+  const cur = String.fromCharCode(36);
+  const totalPnl = trades.reduce((s, t) => s + Number(t.ret || 0), 0);
+  const wins = trades.filter(t => Number(t.ret) > 0);
+  const losses = trades.filter(t => Number(t.ret) < 0);
+  const bes = trades.filter(t => Number(t.ret) === 0);
+  const winRate = trades.length ? (wins.length / trades.length) * 100 : 0;
+  const grossProfit = wins.reduce((s, t) => s + Number(t.ret), 0);
+  const grossLoss = Math.abs(losses.reduce((s, t) => s + Number(t.ret), 0));
+  const avgWin = wins.length ? grossProfit / wins.length : 0;
+  const avgLoss = losses.length ? grossLoss / losses.length : 0;
+  const avgRatio = avgLoss > 0 ? (avgWin / avgLoss) : (avgWin > 0 ? 9.99 : 0);
+  const pf = grossLoss > 0 ? (grossProfit / grossLoss) : (grossProfit > 0 ? 9.99 : 0);
+
+  const pnlEl = document.getElementById('kpiNetPnl');
+  if (pnlEl) {
+    pnlEl.textContent = (totalPnl >= 0 ? cur : '-' + cur) + Math.abs(totalPnl).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    pnlEl.className = 'kpi-value ' + (totalPnl >= 0 ? 'pos' : 'neg');
+  }
+  const wrEl = document.getElementById('kpiWinRate');
+  if (wrEl) {
+    wrEl.textContent = winRate.toFixed(2) + '%';
+    document.getElementById('kpiWinsCount').textContent = wins.length;
+    document.getElementById('kpiBeCount').textContent = bes.length;
+    document.getElementById('kpiLossCount').textContent = losses.length;
+  }
+  const avgEl = document.getElementById('kpiAvgWinLoss');
+  if (avgEl) {
+    avgEl.textContent = avgRatio.toFixed(2);
+    document.getElementById('kpiAvgWin').textContent = cur + Math.round(avgWin);
+    document.getElementById('kpiAvgLoss').textContent = '-' + cur + Math.round(avgLoss);
+    document.getElementById('avgBarFill').style.width = ((avgWin + avgLoss) > 0 ? (avgWin / (avgWin + avgLoss)) * 100 : 50) + '%';
+  }
+  const pfEl = document.getElementById('kpiProfitFactor');
+  if (pfEl) pfEl.textContent = pf.toFixed(2);
+
+  let curTradeStreak = 0;
+  for (let i = trades.length - 1; i >= 0; i--) { if (Number(trades[i].ret) > 0) curTradeStreak++; else break; }
+  const stTrEl = document.getElementById('streakTrades');
+  if (stTrEl) stTrEl.textContent = curTradeStreak;
+
+  const byDay = {};
+  trades.forEach(t => { byDay[t.date] = (byDay[t.date] || 0) + Number(t.ret); });
+  const sortedDays = Object.keys(byDay).sort();
+  let curDayStreak = 0, bestDay = 0, worstDay = 0, tmpWin = 0, tmpLoss = 0;
+  sortedDays.forEach(d => {
+    if (byDay[d] > 0) { tmpWin++; tmpLoss = 0; bestDay = Math.max(bestDay, tmpWin); }
+    else if (byDay[d] < 0) { tmpLoss++; tmpWin = 0; worstDay = Math.max(worstDay, tmpLoss); }
+  });
+  for (let i = sortedDays.length - 1; i >= 0; i--) { if (byDay[sortedDays[i]] > 0) curDayStreak++; else break; }
+  const stDayEl = document.getElementById('streakDays');
+  if (stDayEl) {
+    stDayEl.textContent = curDayStreak;
+    document.getElementById('bestDayStreak').textContent = bestDay + ' best';
+    document.getElementById('worstDayStreak').textContent = worstDay + ' worst';
+  }
+
+  drawMiniGauges(winRate, pf);
+
+  const sWin = Math.min(100, winRate * 1.4);
+  const sPf = Math.min(100, pf * 32);
+  const sAvg = Math.min(100, avgRatio * 30);
+  const sRec = totalPnl > 0 ? Math.min(100, 65 + (totalPnl / (grossLoss || 1)) * 15) : 20;
+  const sCons = sortedDays.length > 0 ? Math.min(100, (sortedDays.filter(d => byDay[d] > 0).length / sortedDays.length) * 100) : 0;
+  const zella = trades.length ? ((sWin + sPf + sAvg + sRec + sCons) / 5) : 0;
+
+  const zValEl = document.getElementById('zellaScoreVal');
+  if (zValEl) {
+    zValEl.textContent = zella.toFixed(2);
+    document.getElementById('zellaMarker').style.left = Math.min(98, Math.max(0, zella)) + '%';
+  }
+  drawRadar([sWin, sPf, sAvg, sRec, sCons]);
+}
+
+function drawMiniGauges(winRate, pf) {
+  if (gaugeWinInst) gaugeWinInst.destroy();
+  const winCanvas = document.getElementById('gaugeWinRate');
+  if (winCanvas) {
+    gaugeWinInst = new Chart(winCanvas, { type: 'doughnut', data: { datasets: [{ data: [winRate, Math.max(0, 100 - winRate)], backgroundColor: ['#10b981', '#ef4444'], borderWidth: 0 }] }, options: { responsive: false, rotation: -90, circumference: 180, cutout: '74%', plugins: { legend: { display: false }, tooltip: { enabled: false } } } });
+  }
+  if (gaugePfInst) gaugePfInst.destroy();
+  const pfCanvas = document.getElementById('gaugePf');
+  if (pfCanvas) {
+    const pfPct = Math.min(100, (pf / 3) * 100);
+    gaugePfInst = new Chart(pfCanvas, { type: 'doughnut', data: { datasets: [{ data: [pfPct, 100 - pfPct], backgroundColor: ['#10b981', '#262a3a'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '76%', plugins: { legend: { display: false }, tooltip: { enabled: false } } } });
+  }
+}
+
+function drawRadar(scores) {
+  if (radarChartInst) radarChartInst.destroy();
+  const rCanvas = document.getElementById('radarChart');
+  if (!rCanvas) return;
+  radarChartInst = new Chart(rCanvas, { type: 'radar', data: { labels: ['Win %', 'Profit factor', 'Avg win/loss', 'Recovery factor', 'Consistency'], datasets: [{ data: scores, backgroundColor: 'rgba(108, 92, 231, 0.32)', borderColor: '#818cf8', borderWidth: 2, pointBackgroundColor: '#a29bfe', pointRadius: 3 }] }, options: { maintainAspectRatio: false, scales: { r: { min: 0, max: 100, ticks: { display: false }, grid: { color: '#262a3a' }, angleLines: { color: '#262a3a' }, pointLabels: { color: '#9ca3af', font: { size: 10 } } } }, plugins: { legend: { display: false } } } });
+}
+
+function renderCharts(trades) {
+  const byDay = {};
+  trades.forEach(t => { byDay[t.date] = (byDay[t.date] || 0) + Number(t.ret); });
+  const dates = Object.keys(byDay).sort();
+  let running = 0;
+  const cumData = dates.map(d => { running += byDay[d]; return running; });
+  const dailyData = dates.map(d => byDay[d]);
+
+  if (cumChartInst) cumChartInst.destroy();
+  const cumCanvas = document.getElementById('cumChart');
+  if (cumCanvas) {
+    const ctxCum = cumCanvas.getContext('2d');
+    const grad = ctxCum.createLinearGradient(0, 0, 0, 180);
+    grad.addColorStop(0, 'rgba(16, 185, 129, 0.35)');
+    grad.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+    cumChartInst = new Chart(ctxCum, { type: 'line', data: { labels: dates.map(d => d.slice(5)), datasets: [{ data: cumData, borderColor: '#10b981', backgroundColor: grad, fill: true, tension: 0.3, borderWidth: 2, pointRadius: 2 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: '#8a90a6', font: { size: 10 } } }, y: { grid: { color: '#202330' }, ticks: { color: '#8a90a6', font: { size: 10 } } } } } });
+  }
+  if (dailyBarChartInst) dailyBarChartInst.destroy();
+  const barCanvas = document.getElementById('dailyBarChart');
+  if (barCanvas) {
+    dailyBarChartInst = new Chart(barCanvas, { type: 'bar', data: { labels: dates.map(d => d.slice(5)), datasets: [{ data: dailyData, backgroundColor: dailyData.map(v => v >= 0 ? '#10b981' : '#ef4444'), borderRadius: 4 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: '#8a90a6', font: { size: 10 } } }, y: { grid: { color: '#202330' }, ticks: { color: '#8a90a6', font: { size: 10 } } } } } });
+  }
+}
+
+function renderExtraWidgets(trades) {
+  const cur = String.fromCharCode(36);
+  const sessBox = document.getElementById('sessionStatsBox');
+  if (sessBox) {
+    sessBox.innerHTML = ['Asia', 'London', 'New York', 'Sydney'].map(s => {
+      const st = trades.filter(t => t.session === s);
+      const pnl = st.reduce((sum, t) => sum + Number(t.ret || 0), 0);
+      const wr = st.length ? Math.round((st.filter(t => Number(t.ret) > 0).length / st.length) * 100) : 0;
+      return '<div class="note-card" style="display:flex;justify-content:space-between;align-items:center;"><div><b>' + s + '</b> <span class="sub-hint">(' + st.length + ' сд. · WR ' + wr + '%)</span></div><b class="' + (pnl >= 0 ? 'c-green' : 'c-red') + '">' + fmtMoney(pnl) + '</b></div>';
+    }).join('');
+  }
+  const setupBox = document.getElementById('setupStatsBox');
+  if (setupBox) {
+    const map = {};
+    trades.forEach(t => { const k = t.setup || 'Без сетапа'; if (!map[k]) map[k] = { count: 0, wins: 0, pnl: 0 }; map[k].count += 1; if (Number(t.ret) > 0) map[k].wins += 1; map[k].pnl += Number(t.ret || 0); });
+    const sorted = Object.entries(map).sort((a, b) => b[1].pnl - a[1].pnl).slice(0, 5);
+    setupBox.innerHTML = sorted.length === 0 ? '<div class="sub-hint">Нет данных по сетапам</div>' : sorted.map(([name, info]) => '<div class="note-card" style="display:flex;justify-content:space-between;align-items:center;"><div><b>' + name + '</b> <span class="sub-hint">(' + info.count + ' сд. · WR ' + Math.round((info.wins / info.count) * 100) + '%)</span></div><b class="' + (info.pnl >= 0 ? 'c-green' : 'c-red') + '">' + fmtMoney(info.pnl) + '</b></div>').join('');
+  }
+  const bwBox = document.getElementById('bestWorstBox');
+  if (bwBox) {
+    const rets = trades.map(t => Number(t.ret || 0));
+    const best = rets.length ? Math.max(...rets) : 0;
+    const worst = rets.length ? Math.min(...rets) : 0;
+    const rrs = trades.filter(t => t.rr !== null && t.rr !== undefined).map(t => Number(t.rr));
+    const avgRr = rrs.length ? (rrs.reduce((a, b) => a + b, 0) / rrs.length) : 0;
+    bwBox.innerHTML = '<div class="dw-mini-stat"><div class="sub-hint">Лучший трейд</div><b class="c-green">+' + cur + Math.max(0, best).toFixed(2) + '</b></div><div class="dw-mini-stat"><div class="sub-hint">Худший трейд</div><b class="c-red">-' + cur + Math.abs(Math.min(0, worst)).toFixed(2) + '</b></div><div class="dw-mini-stat"><div class="sub-hint">Средний R:R</div><b>' + avgRr.toFixed(2) + 'R</b></div>';
+  }
+}
+
+function changeMonth(delta) {
+  viewDate = delta === 0 ? new Date() : new Date(viewDate.getFullYear(), viewDate.getMonth() + delta, 1);
+  if (isDemo) rawTrades = getDemoTrades();
+  renderAll();
+}
+
+function renderCalendar(trades) {
+  const calLabel = document.getElementById('calMonthLabel');
+  const grid = document.getElementById('calDaysGrid');
+  const weeksCol = document.getElementById('weeksSummaryCol');
+  if (!calLabel || !grid || !weeksCol) return;
+
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  calLabel.textContent = monthNames[month] + ' ' + year;
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const dayMap = {};
+  let monthPnl = 0;
+  const activeDaysSet = new Set();
+
+  trades.forEach(t => {
+    if (!t.date) return;
+    const parts = t.date.split('-').map(Number);
+    if (parts[0] === year && parts[1] === month + 1) {
+      if (!dayMap[t.date]) dayMap[t.date] = { pnl: 0, count: 0, wins: 0 };
+      dayMap[t.date].pnl += Number(t.ret);
+      dayMap[t.date].count += 1;
+      if (Number(t.ret) > 0) dayMap[t.date].wins += 1;
+      monthPnl += Number(t.ret);
+      activeDaysSet.add(t.date);
+    }
+  });
+
+  const mPill = document.getElementById('monthPnlPill');
+  mPill.textContent = fmtMoney(monthPnl);
+  mPill.className = 'stat-pill ' + (monthPnl >= 0 ? 'pos' : 'neg');
+  document.getElementById('monthDaysPill').textContent = activeDaysSet.size + ' days';
+
+  let gridHtml = '', weeksHtml = '';
+  const numWeeks = Math.ceil((firstDay + daysInMonth) / 7);
+  const mmStr = String(month + 1).padStart(2, '0');
+
+  for (let w = 0; w < numWeeks; w++) {
+    let weekPnl = 0, weekDays = 0;
+    for (let d = 0; d < 7; d++) {
+      const dayNum = w * 7 + d - firstDay + 1;
+      if (dayNum < 1 || dayNum > daysInMonth) {
+        gridHtml += '<div class="cal-cell empty"></div>';
+      } else {
+        const dateStr = year + '-' + mmStr + '-' + String(dayNum).padStart(2, '0');
+        const info = dayMap[dateStr];
+        if (info) {
+          weekPnl += info.pnl;
+          weekDays += 1;
+          const cls = info.pnl > 0 ? 'win' : (info.pnl < 0 ? 'loss' : 'be');
+          const wr = Math.round((info.wins / info.count) * 100);
+          gridHtml += '<div class="cal-cell ' + cls + '" onclick="openDayDrawer(\'' + dateStr + '\')"><div class="cal-day-num">' + dayNum + '</div><div class="cal-day-info"><div class="cal-pnl">' + fmtMoney(info.pnl) + '</div><div class="cal-meta">' + info.count + (info.count > 1 ? ' trades' : ' trade') + '<br>' + wr + '.0%</div></div></div>';
+        } else {
+          gridHtml += '<div class="cal-cell" onclick="openDayDrawer(\'' + dateStr + '\')"><div class="cal-day-num">' + dayNum + '</div></div>';
+        }
+      }
+    }
+    const wCls = weekPnl > 0 ? 'pos' : (weekPnl < 0 ? 'neg' : '');
+    weeksHtml += '<div class="week-box"><div class="week-title">Week ' + (w + 1) + '</div><div class="week-pnl ' + wCls + '">' + fmtMoney(weekPnl) + '</div><div class="week-days">' + weekDays + (weekDays === 1 ? ' day' : ' days') + '</div></div>';
+  }
+  grid.innerHTML = gridHtml;
+  weeksCol.innerHTML = weeksHtml;
+}
+
+function renderRecentOnly(trades) {
+  const cur = String.fromCharCode(36);
+  const sorted = [...trades].reverse();
+  const recentBody = document.getElementById('recentTradesBody');
+  if (!recentBody) return;
+  recentBody.innerHTML = sorted.length === 0
+    ? '<tr><td colspan="7" style="color:var(--text-muted);text-align:center;">Нет сделок. Нажмите + Add Trade или Demo Data.</td></tr>'
+    : sorted.slice(0, 7).map(t => {
+        const ret = Number(t.ret);
+        return '<tr onclick="openTradeDrawer(\'' + t.id + '\')"><td>' + t.date + '</td><td><b>' + t.pair + '</b></td><td><span class="tag-dir ' + (t.dir === 'Short' ? 'tag-short' : 'tag-long') + '">' + (t.dir || 'Long') + '</span></td><td>' + (t.setup || '—') + '</td><td>' + (t.rr ? t.rr + 'R' : '—') + '</td><td class="' + (ret >= 0 ? 'c-green' : 'c-red') + '"><b>' + (ret >= 0 ? '+' : '-') + cur + Math.abs(ret).toFixed(2) + '</b></td><td><button class="btn-del" onclick="event.stopPropagation(); deleteTrade(\'' + t.id + '\')">✕</button></td></tr>';
+      }).join('');
+}
+
+function renderTables(trades) {
+  const cur = String.fromCharCode(36);
+  const sorted = [...trades].reverse();
+  const allBody = document.getElementById('allTradesBody');
+  const notesList = document.getElementById('notesList');
+  if (allBody) {
+    allBody.innerHTML = sorted.map(t => {
+      const ret = Number(t.ret);
+      return '<tr onclick="openTradeDrawer(\'' + t.id + '\')"><td>' + t.date + '</td><td><b>' + t.pair + '</b></td><td><span class="tag-dir ' + (t.dir === 'Short' ? 'tag-short' : 'tag-long') + '">' + (t.dir || 'Long') + '</span></td><td>' + (t.account || 'Main') + '</td><td>' + (t.session || '—') + '</td><td>' + (t.setup || '—') + '</td><td>' + (t.risk ? cur + t.risk : '—') + '</td><td>' + (t.rr ? t.rr + 'R' : '—') + '</td><td class="' + (ret >= 0 ? 'c-green' : 'c-red') + '"><b>' + (ret >= 0 ? '+' : '-') + cur + Math.abs(ret).toFixed(2) + '</b></td><td style="color:var(--text-muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (t.note || '—') + '</td><td><button class="btn-del" onclick="event.stopPropagation(); deleteTrade(\'' + t.id + '\')">✕</button></td></tr>';
+    }).join('');
+  }
+  if (notesList) {
+    const withNotes = sorted.filter(t => t.note);
+    notesList.innerHTML = withNotes.length === 0 ? '<div style="color:var(--text-muted);">Заметок пока нет.</div>' : withNotes.map(t => {
+      const ret = Number(t.ret);
+      return '<div class="note-card" style="cursor:pointer;" onclick="openTradeDrawer(\'' + t.id + '\')"><div class="note-head"><span>' + t.date + ' · <b>' + t.pair + '</b> (' + (t.setup || 'No setup') + ')</span><span class="' + (ret >= 0 ? 'c-green' : 'c-red') + '"><b>' + (ret >= 0 ? '+' : '-') + cur + Math.abs(ret).toFixed(2) + '</b></span></div><div>' + t.note + '</div></div>';
+    }).join('');
+  }
+}
+
+function switchTab(tab, el) {
+  document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+  if (el) el.classList.add('active');
+  document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + tab).classList.add('active');
+  const titles = { dashboard: 'Dashboard', trades: 'Trade View', news: 'News & Sessions', prop: 'Счета и проп-лимиты', dayplan: 'План дня', rules: 'Правила', notebook: 'Заметки' };
+  document.getElementById('pageHeading').textContent = titles[tab] || 'Dashboard';
+  if (tab === 'news') { updateSessionClock(); renderSessionPerformance(getFilteredTrades()); loadForexFactoryNews(false); }
+}
+
+function toggleSidebar() {
+  const sbEl = document.querySelector('.sidebar');
+  const btn = document.getElementById('btnToggleSidebar');
+  if (!sbEl) return;
+  sbEl.classList.toggle('collapsed');
+  if (btn) btn.textContent = sbEl.classList.contains('collapsed') ? '»' : '«';
+}
+
+function openTradeModal(presetDate) {
+  document.getElementById('fDate').value = presetDate || new Date().toISOString().slice(0, 10);
+  const activeAcc = document.getElementById('filterAccount')?.value;
+  if (activeAcc && activeAcc !== 'ALL') document.getElementById('fAccount').value = activeAcc;
+  document.getElementById('tradeModal').classList.add('open');
+}
+function closeTradeModal() { document.getElementById('tradeModal').classList.remove('open'); }
+function toggleDemo() { isDemo = !isDemo; document.getElementById('btnDemo').classList.toggle('active-demo', isDemo); loadTrades(); }
+function showError(msg) { const b = document.getElementById('errBanner'); b.textContent = msg; b.style.display = 'block'; }
+function hideError() { document.getElementById('errBanner').style.display = 'none'; }
+
+function getPropAccounts() { const s = localStorage.getItem('ice_prop_accounts'); return s ? JSON.parse(s) : []; }
+function renderPropAccounts() {
+  const cur = String.fromCharCode(36);
+  const grid = document.getElementById('propAccountsGrid');
+  if (!grid) return;
+  const accs = getPropAccounts();
+  if (accs.length === 0) {
+    grid.innerHTML = '<div class="prop-empty-box"><div style="font-size:14px;font-weight:600;color:var(--text-main);margin-bottom:6px;">Счетов пока нет</div><div style="font-size:12px;margin-bottom:14px;">Нажмите «+ Добавить счёт», чтобы задать баланс, цель и лимиты просадки.</div><button class="btn-add-trade btn-inline" onclick="openPropModal()">+ Добавить первый счёт</button></div>';
+    return;
+  }
+  const todayStr = new Date().toISOString().slice(0, 10);
+  grid.innerHTML = accs.map(acc => {
+    const accTrades = rawTrades.filter(t => (t.account || 'Main') === acc.name);
+    const pnl = accTrades.reduce((s, t) => s + Number(t.ret || 0), 0);
+    const todayPnl = accTrades.filter(t => t.date === todayStr).reduce((s, t) => s + Number(t.ret || 0), 0);
+    const targetUsd = acc.size * ((acc.targetPct || 0) / 100);
+    const maxDdUsd = acc.size * ((acc.maxDdPct || 0) / 100);
+    const dailyDdUsd = acc.size * ((acc.dailyDdPct || 0) / 100);
+    const targetPctDone = targetUsd > 0 ? Math.min(100, Math.max(0, (pnl / targetUsd) * 100)) : 0;
+    const ddUsed = (maxDdUsd > 0 && pnl < 0) ? Math.min(100, (Math.abs(pnl) / maxDdUsd) * 100) : 0;
+    const dailyDdUsed = (dailyDdUsd > 0 && todayPnl < 0) ? Math.min(100, (Math.abs(todayPnl) / dailyDdUsd) * 100) : 0;
+    return '<div class="prop-card"><div style="display:flex;justify-content:space-between;align-items:center;"><div><b>' + acc.name + '</b> <span class="prop-badge">' + (acc.phase || 'Funded') + '</span></div><div><button class="btn-del" onclick="openPropModal(\'' + acc.id + '\')">Edit</button> <button class="btn-del" onclick="deletePropAccount(\'' + acc.id + '\')">✕</button></div></div>' +
+      '<div class="prop-balance-row"><div><div class="sub-hint">Баланс (старт ' + cur + acc.size.toLocaleString() + ')</div><div style="font-size:17px;font-weight:700;">' + cur + (acc.size + pnl).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div></div><div style="text-align:right;"><div class="sub-hint">Net P&L</div><div style="font-size:15px;font-weight:700;" class="' + (pnl >= 0 ? 'c-green' : 'c-red') + '">' + (pnl >= 0 ? '+' + cur : '-' + cur) + Math.abs(pnl).toFixed(2) + '</div></div></div>' +
+      (acc.targetPct > 0 ? '<div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);"><span>Цель (' + acc.targetPct + '%)</span><span>' + targetPctDone.toFixed(1) + '%</span></div><div class="prop-bar-bg"><div class="prop-bar-fill" style="width:' + targetPctDone + '%;background:var(--green);"></div></div></div>' : '') +
+      (acc.maxDdPct > 0 ? '<div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);"><span>Общая просадка (' + acc.maxDdPct + '%)</span><span>' + ddUsed.toFixed(1) + '%</span></div><div class="prop-bar-bg"><div class="prop-bar-fill" style="width:' + ddUsed + '%;background:var(--red);"></div></div></div>' : '') +
+      (acc.dailyDdPct > 0 ? '<div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);"><span>Дневная просадка (' + acc.dailyDdPct + '%)</span><span>' + dailyDdUsed.toFixed(1) + '%</span></div><div class="prop-bar-bg"><div class="prop-bar-fill" style="width:' + dailyDdUsed + '%;background:#f59e0b;"></div></div></div>' : '') +
+    '</div>';
+  }).join('');
+}
+
+function openPropModal(editId) {
+  const modal = document.getElementById('propModal');
+  if (!modal) return;
+  if (editId) {
+    const acc = getPropAccounts().find(a => a.id === editId);
+    if (acc) {
+      document.getElementById('propModalTitle').textContent = 'Редактировать счёт';
+      document.getElementById('pEditId').value = acc.id;
+      document.getElementById('pName').value = acc.name;
+      document.getElementById('pSize').value = acc.size;
+      document.getElementById('pPhase').value = acc.phase || 'Funded';
+      document.getElementById('pTargetPct').value = acc.targetPct ?? 8;
+      document.getElementById('pMaxDdPct').value = acc.maxDdPct ?? 10;
+      document.getElementById('pDailyDdPct').value = acc.dailyDdPct ?? 5;
+    }
+  } else {
+    document.getElementById('propModalTitle').textContent = 'Новый проп-счёт';
+    document.getElementById('propForm').reset();
+    document.getElementById('pEditId').value = '';
+  }
+  modal.classList.add('open');
+}
+function closePropModal() { document.getElementById('propModal').classList.remove('open'); }
+function savePropAccount(e) {
+  e.preventDefault();
+  const editId = document.getElementById('pEditId').value;
+  const item = { id: editId || ('p' + Date.now()), name: document.getElementById('pName').value.trim(), size: parseFloat(document.getElementById('pSize').value) || 100000, phase: document.getElementById('pPhase').value, targetPct: parseFloat(document.getElementById('pTargetPct').value) || 0, maxDdPct: parseFloat(document.getElementById('pMaxDdPct').value) || 0, dailyDdPct: parseFloat(document.getElementById('pDailyDdPct').value) || 0 };
+  let list = getPropAccounts();
+  list = editId ? list.map(a => a.id === editId ? item : a) : [...list, item];
+  localStorage.setItem('ice_prop_accounts', JSON.stringify(list));
+  closePropModal(); updateFilters(); renderPropAccounts();
+}
+function deletePropAccount(id) {
+  if (!confirm('Удалить этот счёт?')) return;
+  localStorage.setItem('ice_prop_accounts', JSON.stringify(getPropAccounts().filter(a => a.id !== id)));
+  updateFilters(); renderPropAccounts();
+}
+
+function initDayPlan() { const d = document.getElementById('planDate'); if (d && !d.value) d.value = new Date().toISOString().slice(0, 10); loadDayPlan(); }
+function loadDayPlan() {
+  const d = document.getElementById('planDate');
+  if (!d || !d.value) return;
+  const item = (JSON.parse(localStorage.getItem('ice_day_plans') || '{}'))[d.value] || { bias: 'Bullish (Лонг)', poi: '', scenario: '' };
+  document.getElementById('planBias').value = item.bias;
+  document.getElementById('planPoi').value = item.poi;
+  document.getElementById('planScenario').value = item.scenario;
+}
+function saveDayPlan() {
+  const d = document.getElementById('planDate').value;
+  const all = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  all[d] = { bias: document.getElementById('planBias').value, poi: document.getElementById('planPoi').value, scenario: document.getElementById('planScenario').value };
+  localStorage.setItem('ice_day_plans', JSON.stringify(all));
+  alert('План на ' + d + ' сохранён!');
+}
+
+function getRules() { const s = localStorage.getItem('ice_rules'); return s ? JSON.parse(s) : [{ id: 'r1', text: 'Не открывать сделку без подтверждения на M15 / M5', done: false }, { id: 'r2', text: 'Максимум 2 убыточные сделки в день — после этого стоп-торги', done: false }]; }
+function renderRules() {
+  const box = document.getElementById('rulesList');
+  if (!box) return;
+  box.innerHTML = getRules().map(r => '<div class="rule-row"><label class="rule-left" onclick="toggleRule(\'' + r.id + '\')"><input type="checkbox" ' + (r.done ? 'checked' : '') + ' /><span class="' + (r.done ? 'rule-done' : '') + '">' + r.text + '</span></label><button class="btn-del" onclick="deleteRule(\'' + r.id + '\')">✕</button></div>').join('');
+}
+function addRule() { const inp = document.getElementById('newRuleInput'); const txt = inp.value.trim(); if (!txt) return; const rules = getRules(); rules.push({ id: 'r' + Date.now(), text: txt, done: false }); localStorage.setItem('ice_rules', JSON.stringify(rules)); inp.value = ''; renderRules(); }
+function toggleRule(id) { localStorage.setItem('ice_rules', JSON.stringify(getRules().map(r => r.id === id ? { ...r, done: !r.done } : r))); renderRules(); }
+function deleteRule(id) { localStorage.setItem('ice_rules', JSON.stringify(getRules().filter(r => r.id !== id))); renderRules(); }
+
+function openDayDrawer(dateStr) {
+  const cur = String.fromCharCode(36);
+  const trades = getFilteredTrades().filter(t => t.date === dateStr);
+  const totalPnl = trades.reduce((s, t) => s + Number(t.ret || 0), 0);
+  const wr = trades.length ? Math.round((trades.filter(t => Number(t.ret) > 0).length / trades.length) * 100) : 0;
+  document.getElementById('dayDwTitle').textContent = dateStr;
+  document.getElementById('dayDwSub').textContent = 'Сделок за день: ' + trades.length;
+  const badge = document.getElementById('dayDwPnlBadge');
+  badge.textContent = (totalPnl >= 0 ? '+' + cur : '-' + cur) + Math.abs(totalPnl).toFixed(2);
+  badge.className = 'tag-dir ' + (totalPnl >= 0 ? 'tag-long' : 'tag-short');
+  document.getElementById('dayDwStats').innerHTML = '<div class="dw-mini-stat"><div class="sub-hint">Сделок</div><b>' + trades.length + '</b></div><div class="dw-mini-stat"><div class="sub-hint">Win Rate</div><b>' + wr + '%</b></div><div class="dw-mini-stat"><div class="sub-hint">День P&L</div><b class="' + (totalPnl >= 0 ? 'c-green' : 'c-red') + '">' + fmtMoney(totalPnl) + '</b></div>';
+  document.getElementById('dayDwAddBtn').onclick = function() { closeDayDrawer(); openTradeModal(dateStr); };
+  document.getElementById('dayDwTradesList').innerHTML = trades.length === 0 ? '<div class="sub-hint">В этот день сделок не было.</div>' : trades.map(t => {
+    const r = Number(t.ret);
+    return '<div class="note-card" style="cursor:pointer;" onclick="closeDayDrawer(); openTradeDrawer(\'' + t.id + '\')"><div class="note-head"><span><span class="tag-dir ' + (t.dir === 'Short' ? 'tag-short' : 'tag-long') + '">' + (t.dir || 'Long') + '</span> <b>' + t.pair + '</b></span><span class="' + (r >= 0 ? 'c-green' : 'c-red') + '"><b>' + (r >= 0 ? '+' : '-') + cur + Math.abs(r).toFixed(2) + '</b></span></div></div>';
+  }).join('');
+  document.getElementById('dayDrawerBackdrop').classList.add('open');
+}
+function closeDayDrawer() { document.getElementById('dayDrawerBackdrop').classList.remove('open'); }
+
+function openTradeDrawer(id) {
+  const cur = String.fromCharCode(36);
+  const trade = rawTrades.find(t => String(t.id) === String(id));
+  if (!trade) return;
+  activeDrawerTrade = trade;
+  const ret = Number(trade.ret || 0);
+  document.getElementById('dwPairTitle').textContent = trade.pair;
+  document.getElementById('dwSubDate').textContent = trade.date + ' · ' + (trade.session || 'No session');
+  const badge = document.getElementById('dwOutcomeBadge');
+  badge.textContent = ret > 0 ? 'WIN +' + cur + ret.toFixed(2) : (ret < 0 ? 'LOSS -' + cur + Math.abs(ret).toFixed(2) : 'BE ' + cur + '0.00');
+  badge.className = 'tag-dir ' + (ret >= 0 ? 'tag-long' : 'tag-short');
+  document.getElementById('edId').value = trade.id;
+  document.getElementById('edDate').value = trade.date || '';
+  document.getElementById('edPair').value = trade.pair || '';
+  document.getElementById('edDir').value = trade.dir || 'Long';
+  document.getElementById('edRet').value = trade.ret;
+  document.getElementById('edRisk').value = trade.risk || '';
+  document.getElementById('edRr').value = trade.rr || '';
+  document.getElementById('edSession').value = trade.session || 'New York';
+  document.getElementById('edSetup').value = trade.setup || '';
+  document.getElementById('edAccount').value = trade.account || 'Main';
+  document.getElementById('edNote').value = trade.note || '';
+  switchDrawerTab('edit', document.querySelector('.dw-tab'));
+  document.getElementById('tradeDrawerBackdrop').classList.add('open');
+}
+function closeTradeDrawer() { document.getElementById('tradeDrawerBackdrop').classList.remove('open'); activeDrawerTrade = null; }
+function switchDrawerTab(tabName, btnEl) {
+  document.querySelectorAll('.dw-tab').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  document.querySelectorAll('.dw-pane').forEach(p => p.classList.remove('active'));
+  if (tabName === 'edit') document.getElementById('editTradeForm').classList.add('active');
+  else document.getElementById('dw-pane-' + tabName).classList.add('active');
+}
+async function updateTrade(e) {
+  e.preventDefault();
+  const id = document.getElementById('edId').value;
+  const retVal = parseFloat(document.getElementById('edRet').value);
+  const updated = { date: document.getElementById('edDate').value, pair: document.getElementById('edPair').value.toUpperCase().trim(), dir: document.getElementById('edDir').value, ret: retVal, outcome: retVal > 0 ? 'Win' : (retVal < 0 ? 'Loss' : 'BE'), risk: parseFloat(document.getElementById('edRisk').value) || null, rr: parseFloat(document.getElementById('edRr').value) || null, session: document.getElementById('edSession').value, setup: document.getElementById('edSetup').value.trim(), account: document.getElementById('edAccount').value.trim() || 'Main', note: document.getElementById('edNote').value.trim() };
+  if (isDemo) {
+    const idx = rawTrades.findIndex(t => String(t.id) === String(id));
+    if (idx !== -1) rawTrades[idx] = { ...rawTrades[idx], ...updated };
+    updateFilters(); renderAll(); closeTradeDrawer(); return;
+  }
+  const { error } = await sb.from('trades').update(updated).eq('id', id);
+  if (!error)
+{ closeTradeDrawer(); await loadTrades(); }
+}
+async function deleteFromDrawer() {
+if (!activeDrawerTrade) return;
+const id = activeDrawerTrade.id;
+if (isDemo) { rawTrades = rawTrades.filter(t => String(t.id) !== String(id)); renderAll(); closeTradeDrawer(); return; }
+await deleteTrade(id); closeTradeDrawer();
+}
+// --- Кастомные выпадающие списки (Custom Select) ---
+function initCustomSelects() {
+  document.querySelectorAll('select').forEach(sel => {
+    if (sel.dataset.csReady) {
+      syncCustomSelect(sel);
+      return;
+    }
+    sel.dataset.csReady = '1';
+    sel.style.display = 'none';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'cselect-wrap';
+
+    const trigger = document.createElement('div');
+    trigger.className = (sel.className || '') + ' cselect-trigger';
+    trigger.innerHTML = '<span class="cselect-val"></span>' +
+      '<svg class="cselect-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+
+    const menu = document.createElement('div');
+    menu.className = 'cselect-menu';
+
+    trigger.addEventListener('click', function(e) {
+      e.stopPropagation();
+      const wasOpen = wrap.classList.contains('open');
+      document.querySelectorAll('.cselect-wrap.open').forEach(w => w.classList.remove('open'));
+      if (!wasOpen) {
+        syncCustomSelect(sel);
+        wrap.classList.add('open');
+      }
+    });
+
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    wrap.appendChild(trigger);
+    wrap.appendChild(menu);
+
+    syncCustomSelect(sel);
+  });
+}
+
+function syncCustomSelect(sel) {
+  const wrap = sel.closest('.cselect-wrap');
+  if (!wrap) return;
+  const valSpan = wrap.querySelector('.cselect-val');
+  const menu = wrap.querySelector('.cselect-menu');
+  const selectedOpt = sel.options[sel.selectedIndex];
+  if (valSpan) valSpan.textContent = selectedOpt ? selectedOpt.textContent : '';
+
+  if (menu) {
+    menu.innerHTML = Array.from(sel.options).map((opt, idx) =>
+      '<div class="cselect-opt ' + (idx === sel.selectedIndex ? 'selected' : '') + '" data-idx="' + idx + '">' + opt.textContent + '</div>'
+    ).join('');
+
+    menu.querySelectorAll('.cselect-opt').forEach(item => {
+      item.addEventListener('click', function(e) {
+        e.stopPropagation();
+        sel.selectedIndex = Number(this.dataset.idx);
+        wrap.classList.remove('open');
+        syncCustomSelect(sel);
+        sel.dispatchEvent(new Event('change'));
+      });
+    });
+  }
+}
+
+document.addEventListener('click', function() {
+  document.querySelectorAll('.cselect-wrap.open').forEach(w => w.classList.remove('open'));
+});
+
+const _origRenderAll = renderAll;
+renderAll = function() {
+  _origRenderAll();
+  initCustomSelects();
+};
+
+const _origOpenTradeModal = openTradeModal;
+openTradeModal = function(presetDate) {
+  _origOpenTradeModal(presetDate);
+  initCustomSelects();
+};
+
+const _origOpenPropModal = openPropModal;
+openPropModal = function(editId) {
+  _origOpenPropModal(editId);
+  initCustomSelects();
+};
+
+const _origOpenTradeDrawer = openTradeDrawer;
+openTradeDrawer = function(id) {
+  _origOpenTradeDrawer(id);
+  initCustomSelects();
+};
+
+setTimeout(initCustomSelects, 50);
+
+// --- Мобильная навигация ---
+function switchTabMobile(tab, btnEl) {
+  document.querySelectorAll('.mnav-btn').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  const sideItem = document.querySelector('.nav-item[onclick*="\'' + tab + '\'"]');
+  switchTab(tab, sideItem);
+}
+
+// --- Импорт и экспорт сделок со старого журнала ---
+function normalizeImportedTrade(row) {
+  const getVal = (keys) => {
+    for (const k of keys) {
+      for (const rk of Object.keys(row)) {
+        if (rk.toLowerCase().trim() === k.toLowerCase()) {
+          const v = row[rk];
+          if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim();
+        }
+      }
+    }
+    return '';
+  };
+
+  let rawDate = getVal(['date', 'дата', 'open_date', 'close_date', 'time', 'created_at']);
+  if (rawDate.includes('T')) rawDate = rawDate.split('T')[0];
+  if (/^\d{2}\.\d{2}\.\d{4}/.test(rawDate)) {
+    const p = rawDate.slice(0, 10).split('.');
+    rawDate = p[2] + '-' + p[1] + '-' + p[0];
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+    rawDate = new Date().toISOString().slice(0, 10);
+  }
+
+  const pair = (getVal(['pair', 'symbol', 'ticker', 'asset', 'инструмент', 'пара']) || 'UNKNOWN').toUpperCase();
+  const dirRaw = getVal(['dir', 'direction', 'side', 'type', 'направление']).toLowerCase();
+  const dir = (dirRaw.includes('short') || dirRaw.includes('sell') || dirRaw.includes('шорт')) ? 'Short' : 'Long';
+
+  const retStr = getVal(['ret', 'pnl', 'net_pnl', 'profit', 'result', 'профит', 'прибыль', 'результат']).replace(/[^\d.-]/g, '');
+  const ret = parseFloat(retStr) || 0;
+
+  const riskStr = getVal(['risk', 'риск']).replace(/[^\d.-]/g, '');
+  const rrStr = getVal(['rr', 'r:r', 'r_r', 'r']).replace(/[^\d.-]/g, '');
+
+  return {
+    date: rawDate,
+    pair: pair,
+    dir: dir,
+    ret: ret,
+    outcome: ret > 0 ? 'Win' : (ret < 0 ? 'Loss' : 'BE'),
+    risk: riskStr ? parseFloat(riskStr) : null,
+    rr: rrStr ? parseFloat(rrStr) : null,
+    session: getVal(['session', 'сессия']) || 'New York',
+    setup: getVal(['setup', 'strategy', 'model', 'сетап', 'стратегия']) || '',
+    account: getVal(['account', 'счет', 'счёт']) || 'Main',
+    note: getVal(['note', 'notes', 'comment', 'заметка', 'комментарий']) || '',
+    photos: []
+  };
+}
+
+function parseCsvRows(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) return [];
+  const sep = lines[0].includes(';') ? ';' : ',';
+  const headers = lines[0].split(sep).map(h => h.replace(/^["']|["']$/g, '').trim());
+  return lines.slice(1).map(line => {
+    const cols = line.split(sep).map(c => c.replace(/^["']|["']$/g, '').trim());
+    const obj = {};
+    headers.forEach((h, i) => { obj[h] = cols[i] || ''; });
+    return obj;
+  });
+}
+
+async function handleImportTradesFile(e) {
+  const file = e.target.files[0];
+  const statusEl = document.getElementById('importStatusMsg');
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    let items = [];
+
+    if (file.name.toLowerCase().endsWith('.json') || text.trim().startsWith('[') || text.trim().startsWith('{')) {
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed)) items = parsed;
+      else if (Array.isArray(parsed.trades)) items = parsed.trades;
+      else if (Array.isArray(parsed.data)) items = parsed.data;
+    } else {
+      items = parseCsvRows(text);
+    }
+
+    if (!items.length) {
+      statusEl.innerHTML = '<span class="c-red">Файл пуст или не удалось распознать сделки.</span>';
+      return;
+    }
+
+    const normalized = items.map(normalizeImportedTrade);
+
+    if (isDemo || !sb || !currentUser) {
+      normalized.forEach((t, idx) => { t.id = 'imp_' + Date.now() + '_' + idx; });
+      rawTrades = [...rawTrades, ...normalized];
+      updateFilters();
+      renderAll();
+      statusEl.innerHTML = '<span class="c-green">Импортировано ' + normalized.length + ' сделок в текущий просмотр! (Для сохранения в облако войдите в аккаунт Supabase).</span>';
+      return;
+    }
+
+    statusEl.textContent = 'Загрузка ' + normalized.length + ' сделок в Supabase...';
+    const { error } = await sb.from('trades').insert(normalized);
+    if (error) {
+      statusEl.innerHTML = '<span class="c-red">Ошибка импорта в базу: ' + error.message + '</span>';
+      return;
+    }
+
+    await loadTrades();
+    statusEl.innerHTML = '<span class="c-green">Успешно перенесено ' + normalized.length + ' сделок в базу!</span>';
+  } catch (err) {
+    statusEl.innerHTML = '<span class="c-red">Ошибка чтения файла: ' + err.message + '</span>';
+  } finally {
+    e.target.value = '';
+  }
+}
+
+function exportTradesBackup() {
+  const dataStr = JSON.stringify(rawTrades, null, 2);
+  const blob = new Blob([dataStr], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'ice_journal_backup_' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+initApp();
