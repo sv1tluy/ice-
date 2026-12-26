@@ -2015,6 +2015,36 @@ switchTab = function(tab, el) {
     actionBar.style.display = (window.innerWidth <= 820 && tab === 'dashboard') ? 'flex' : 'none';
   }
 };
+// --- Финальная чистка мобильной шапки: убрать IC и Start my day, добавить $ / % вправо ---
+(function cleanMobileTopbar() {
+  const oldProf = document.getElementById('mobProfileBtn');
+  if (oldProf) oldProf.remove();
+
+  const oldBar = document.querySelector('.mob-action-bar');
+  if (oldBar) oldBar.remove();
+
+  const rightBox = document.querySelector('.mob-top-actions');
+  if (rightBox && !document.getElementById('mobModeCircleBtn')) {
+    const modeBtn = document.createElement('button');
+    modeBtn.type = 'button';
+    modeBtn.id = 'mobModeCircleBtn';
+    modeBtn.className = 'mob-circle-btn' + (displayMode === 'PCT' ? ' active' : '');
+    modeBtn.textContent = displayMode === 'PCT' ? '%' : '$';
+    modeBtn.title = 'Переключить $ / %';
+    modeBtn.onclick = toggleDisplayMode;
+    rightBox.insertBefore(modeBtn, rightBox.firstChild);
+  }
+})();
+
+const _finalUpdateDisplayModeBtn = updateDisplayModeBtn;
+updateDisplayModeBtn = function() {
+  _finalUpdateDisplayModeBtn();
+  const btn = document.getElementById('mobModeCircleBtn');
+  if (btn) {
+    btn.textContent = displayMode === 'PCT' ? '%' : '$';
+    btn.classList.toggle('active', displayMode === 'PCT');
+  }
+};
 
 
 initApp();
