@@ -4947,6 +4947,77 @@ document.addEventListener('click', function(e) {
   const tvEl = document.getElementById('view-tv');
   if (tvEl) tvEl.style.display = 'none';
 }, true);
+// =========================================================
+// ОФИЦИАЛЬНЫЙ ТЕРМИНАЛ TRADINGVIEW ЧЕРЕЗ БИБЛИОТЕКУ TV.JS
+// =========================================================
+renderStandaloneTvChart = function(customSymbol) {
+  const box = document.getElementById('standaloneTvContainer');
+  if (!box) return;
+
+  const symSel = document.getElementById('tvSymbolSelect');
+  const intSel = document.getElementById('tvIntervalSelect');
+  if (customSymbol && symSel) {
+    const clean = customSymbol.toUpperCase();
+    const match = Array.from(symSel.options).find(o => o.value.endsWith(clean));
+    if (match) symSel.value = match.value;
+  }
+
+  const symbol = symSel ? symSel.value : 'OANDA:XAUUSD';
+  const interval = intSel ? intSel.value : '15';
+  const isMob = window.innerWidth <= 820;
+
+  box.style.height = isMob ? '460px' : 'calc(100vh - 165px)';
+  box.style.minHeight = isMob ? '460px' : '540px';
+  box.innerHTML = '<div id="tv_chart_mount" style="width:100%;height:100%;"></div>';
+
+  const createWidget = function() {
+    if (!window.TradingView) return;
+    new window.TradingView.widget({
+      autosize: true,
+      symbol: symbol,
+      interval: interval,
+      timezone: 'Etc/UTC',
+      theme: 'dark',
+      style: '1',
+      locale: 'ru',
+      toolbar_bg: '#0b0d14',
+      enable_publishing: false,
+      withdateranges: true,
+      hide_side_toolbar: false,
+      allow_symbol_change: true,
+      details: !isMob,
+      hotlist: false,
+      calendar: false,
+      watchlist: [
+        'OANDA:XAUUSD',
+        'BINANCE:BTCUSDT',
+        'FX:EURUSD',
+        'FX:GBPUSD',
+        'CAPITALCOM:US100',
+        'CAPITALCOM:US30',
+        'BINANCE:ETHUSDT'
+      ],
+      container_id: 'tv_chart_mount'
+    });
+  };
+
+  if (window.TradingView) {
+    createWidget();
+    return;
+  }
+
+  // Подгружаем официальный tv.js один раз
+  if (!document.getElementById('tvOfficialScript')) {
+    const s = document.createElement('script');
+    s.id = 'tvOfficialScript';
+    s.type = 'text/javascript';
+    s.src = 'https://' + 'tradingview.com' + '/tv.js';
+    s.onload = createWidget;
+    document.head.appendChild(s);
+  } else {
+    setTimeout(createWidget, 250);
+  }
+};
 
 
 
