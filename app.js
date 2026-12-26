@@ -1634,6 +1634,232 @@ openTradeDrawer = function(id) {
   buildSheetDropdowns();
 };
 
+// =========================================================
+// НЕЗАВИСИМОЕ ХРАНЕНИЕ И РАСЧЁТ % И $ ПО КАЖДОЙ СДЕЛКЕ
+// =========================================================
+function getTradePct(t) {
+  if (t.ret_pct !== undefined && t.ret_pct !== null && t.ret_pct !== '') {
+    return Number(t.ret_pct);
+  }
+  const m = (t.note || '').match(/\[PCT:([+-]?\d+(?:\.\d+)?)\]/);
+  if (m) return parseFloat(m[1]);
+  return 0;
+}
+
+function getTradeUsd(t) {
+  return Number(t.ret || 0);
+}
+
+// Форма новой и старой сделки: % и $ не перезаписывают друг друга
+function syncTradeMath(prefix, changedField) {
+  const riskPctEl = document.getElementById(prefix + 'RiskPct');
+  const rrEl = document.getElementById(prefix + 'Rr');
+  const retPctEl = document.getElementById(prefix + 'RetPct');
+  const retUsdEl = document.getElementById(prefix + 'Ret');
+  if (!retPctEl || !retUsdEl) return;
+
+  const outcome = (prefix === 'f') ? currentFormOutcome : currentEditOutcome;
+  let riskPct = parseFloat(riskPctEl?.value);
+  let rr = parseFloat(rrEl?.value);
+  let retPct = parseFloat(retPctEl.value);
+  let retUsd = parseFloat(retUsdEl.value);
+
+  // 1. Если пользователь вручную вписал Результат (%) — трогаем ТОЛЬКО %
+  if (changedField === 'retPct') {
+    if (!isNaN(retPct) && !isNaN(riskPct) && riskPct > 0) {
+      rrEl.value = +(Math.abs(retPct) / riskPct).toFixed(2);
+    }
+    prefix === 'f' ? updateTradeHeroCard() : updateEditHeroCard();
+    return;
+  }
+
+  // 2. Если пользователь вручную вписал Net P&L ($) — трогаем ТОЛЬКО $
+  if (changedField === 'retUsd') {
+    prefix === 'f' ? updateTradeHeroCard() : updateEditHeroCard();
+    return;
+  }
+
+  // 3. Если изменился Риск (%), R:R или кнопка исхода — считаем ТОЛЬКО %
+  if (!isNaN(riskPct) && riskPct > 0) {
+    if (outcome === 'BE') {
+      retPctEl.value = 0;
+    } else if (outcome === 'Loss') {
+      retPctEl.value = -Math.abs(riskPct);
+    } else if (!isNaN(rr)) {
+      retPctEl.value = +(riskPct * Math.abs(rr)).toFixed(2);
+    }
+  }
+
+  prefix === 'f' ? updateTradeHeroCard() : updateEditHeroCard();
+}
+
+recalcTradeForm = function(source) { syncTradeMath('f', source); };
+recalcEditForm = function(source) { syncTradeMath('ed', source); };
+
+// Сохранение новой сделки: сохраняем % в [PCT:...] внутри note (не требует правки таблицы БД) и $ в ret
+saveTrade = async function(e) {
+  e.preventDefault();
+  const retUsdVal = parseFloat(document.getElementById('fRet').value) || 0;
+  const retPctRaw = document.getElementById('fRetPct').value.trim();
+  const retPctVal = retPctRaw !== '' ? parseFloat(retPctRaw) : null;
+
+  let rawNote = document.getElementById('fNote').value.trim();
+  rawNote = rawNote.replace(/\s*\[PCT:[+-]?\d+(?:\.\d+)?\]/g, '').trim();
+  if (retPctVal !== null && !isNaN(retPctVal)) {
+    rawNote = (rawNote ? rawNote + '\n' : '') + '[PCT:' + retPctVal + ']';
+  }
+
+  const isWin = (retPctVal !== null ? retPctVal > 0 : retUsdVal > 0);
+  const isLoss = (retPctVal !== null ? retPctVal < 0 : retUsdVal < 0);
+
+  const payload = {
+    date: document.getElementById('fDate').value,
+    pair: document.getElementById('fPair').value.toUpperCase().trim(),
+    dir: document.getElementById('fDir').value,
+    ret: retUsdVal,
+    outcome: isWin ? 'Win' : (isLoss ? 'Loss' : 'BE'),
+    risk: parseFloat(document.getElementById('fRiskPct').value) || null,
+    rr: parseFloat(document.getElementById('fRr').value) || null,
+    session: document.getElementById('fSession').value,
+    setup: document.getElementById('fSetup').value.trim(),
+    account: document.getElementById('fAccount').value.trim() || 'Main',
+    note: rawNote,
+    photos: []
+  };
+
+  if (isDemo) {
+    payload.id = 'd_' + Date.now();
+    rawTrades.push(payload);
+    closeTradeModal();
+    document.getElementById('tradeForm').reset();
+    updateFilters();
+    renderAll();
+    return;
+  }
+
+  for (const inpId of ['fPhoto', 'fPhotoExit']) {
+    const inp = document.getElementById(inpId);
+    if (inp && inp.files && inp.files.length > 0 && currentUser) {
+      const file = inp.files[0];
+      const path = currentUser.id + '/' + Date.now() + '_' + file.name;
+      const { error: upErr } = await sb.storage.from('shots').upload(path, file);
+      if (!upErr) payload.photos.push(path);
+    }
+  }
+
+  const { error } = await sb.from('trades').insert([payload]);
+  if (error) { alert('Ошибка сохранения: ' + error.message); return; }
+  closeTradeModal();
+  document.getElementById('tradeForm').reset();
+  await loadTrades();
+};
+
+// Обновление старой сделки: также сохраняет % и $ раздельно
+updateTrade = async function(e) {
+  e.preventDefault();
+  const id = document.getElementById('edId').value;
+  const retUsdVal = parseFloat(document.getElementById('edRet').value) || 0;
+  const retPctRaw = document.getElementById('edRetPct').value.trim();
+  const retPctVal = retPctRaw !== '' ? parseFloat(retPctRaw) : null;
+
+  let rawNote = document.getElementById('edNote').value.trim();
+  rawNote = rawNote.replace(/\s*\[PCT:[+-]?\d+(?:\.\d+)?\]/g, '').trim();
+  if (retPctVal !== null && !isNaN(retPctVal)) {
+    rawNote = (rawNote ? rawNote + '\n' : '') + '[PCT:' + retPctVal + ']';
+  }
+
+  const isWin = (retPctVal !== null ? retPctVal > 0 : retUsdVal > 0);
+  const isLoss = (retPctVal !== null ? retPctVal < 0 : retUsdVal < 0);
+
+  const updated = {
+    date: document.getElementById('edDate').value,
+    pair: document.getElementById('edPair').value.toUpperCase().trim(),
+    dir: document.getElementById('edDir').value,
+    ret: retUsdVal,
+    outcome: isWin ? 'Win' : (isLoss ? 'Loss' : 'BE'),
+    risk: parseFloat(document.getElementById('edRiskPct').value) || null,
+    rr: parseFloat(document.getElementById('edRr').value) || null,
+    session: document.getElementById('edSession').value,
+    setup: document.getElementById('edSetup').value.trim(),
+    account: document.getElementById('edAccount').value.trim() || 'Main',
+    note: rawNote
+  };
+
+  if (isDemo) {
+    const idx = rawTrades.findIndex(t => String(t.id) === String(id));
+    if (idx !== -1) rawTrades[idx] = { ...rawTrades[idx], ...updated };
+    updateFilters();
+    renderAll();
+    closeTradeDrawer();
+    return;
+  }
+
+  const { error } = await sb.from('trades').update(updated).eq('id', id);
+  if (error) { alert('Ошибка: ' + error.message); return; }
+  closeTradeDrawer();
+  await loadTrades();
+};
+
+// При открытии старой сделки подставляем отдельно её % и отдельно её $
+const _sepOpenTradeDrawer = openTradeDrawer;
+openTradeDrawer = function(id) {
+  _sepOpenTradeDrawer(id);
+  const trade = rawTrades.find(t => String(t.id) === String(id));
+  if (!trade) return;
+
+  const pct = getTradePct(trade);
+  const usd = getTradeUsd(trade);
+  const cleanNote = (trade.note || '').replace(/\s*\[PCT:[+-]?\d+(?:\.\d+)?\]/g, '').trim();
+
+  document.getElementById('edRetPct').value = pct !== 0 ? pct : '';
+  document.getElementById('edRet').value = usd !== 0 ? usd : '';
+  document.getElementById('edRiskPct').value = trade.risk || '';
+  document.getElementById('edNote').value = cleanNote;
+  updateEditHeroCard();
+};
+
+// На дашборде: в режиме "%" берём прямые % сделок, в режиме "$" — прямые $ сделок
+const _sepGetFilteredTrades = getFilteredTrades;
+getFilteredTrades = function() {
+  const list = _sepGetFilteredTrades();
+  return list.map(t => {
+    const val = (displayMode === 'PCT') ? getTradePct(t) : getTradeUsd(t);
+    return { ...t, _activeVal: val };
+  });
+};
+
+fmtVal = function(n, withPlus) {
+  const num = Number(n || 0);
+  const sign = num < 0 ? '-' : (withPlus && num > 0 ? '+' : '');
+  const abs = Math.abs(num);
+  if (displayMode === 'PCT') return sign + abs.toFixed(2) + '%';
+  const cur = String.fromCharCode(36);
+  return abs >= 1000 ? sign + cur + (abs / 1000).toFixed(2) + 'K' : sign + cur + abs.toFixed(2);
+};
+
+fmtExact = function(n, withPlus) {
+  const num = Number(n || 0);
+  const sign = num < 0 ? '-' : (withPlus && num > 0 ? '+' : '');
+  const abs = Math.abs(num);
+  if (displayMode === 'PCT') return sign + abs.toFixed(2) + '%';
+  const cur = String.fromCharCode(36);
+  return sign + cur + abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+
+// Переопределяем рендер KPI, календаря, графиков и таблиц на использование _activeVal (чистый % или чистый $)
+const _sepRenderAll = renderAll;
+renderAll = function() {
+  const mapped = getFilteredTrades().map(t => ({ ...t, ret: t._activeVal }));
+  renderDashboardGrid(mapped);
+  renderTables(mapped);
+  renderSessionPerformance(mapped);
+  renderPropAccounts();
+  initDayPlan();
+  renderRules();
+  initCustomSelects();
+};
+
+
 
 
 initApp();
