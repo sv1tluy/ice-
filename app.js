@@ -2045,6 +2045,38 @@ updateDisplayModeBtn = function() {
     btn.classList.toggle('active', displayMode === 'PCT');
   }
 };
+// --- Свайп слева направо для открытия сайдбара на телефоне ---
+(function initSidebarSwipe() {
+  let touchStartX = 0;
+  let touchStartY = 0;
+
+  document.addEventListener('touchstart', function(e) {
+    if (window.innerWidth > 820 || e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  document.addEventListener('touchend', function(e) {
+    if (window.innerWidth > 820 || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = Math.abs(e.changedTouches[0].clientY - touchStartY);
+
+    // Игнорируем вертикальный скролл и горизонтальный скролл таблиц
+    if (dy > 55) return;
+
+    const sbEl = document.querySelector('.sidebar');
+    if (!sbEl) return;
+
+    // Свайп слева направо (старт из левой зоны экрана до 65px, длина свайпа > 55px) -> открыть меню
+    if (!sbEl.classList.contains('mob-open') && touchStartX <= 65 && dx > 55) {
+      toggleMobileSidebar();
+    }
+    // Свайп справа налево при открытом меню -> закрыть меню
+    else if (sbEl.classList.contains('mob-open') && dx < -55) {
+      closeMobileSidebar();
+    }
+  }, { passive: true });
+})();
 
 
 initApp();
