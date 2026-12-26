@@ -2524,3 +2524,45 @@ tr.trade-row-selected {
     font-size: 16px !important;
   }
 }
+/* =========================================================
+   АДАПТАЦИЯ РАЗДЕЛА "СЧЕТА И ПРОП-ЛИМИТЫ" НА ТЕЛЕФОНЕ
+   ========================================================= */
+@media (max-width: 820px) {
+  #view-prop .prop-header-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+    padding-bottom: 14px !important;
+  }
+
+  #view-prop .prop-header-row .btn-ai {
+    width: 100% !important;
+    height: 40px !important;
+    justify-content: center !important;
+    font-size: 13px !important;
+  }
+
+  #view-prop .prop-empty-box {
+    padding: 44px 20px !important;
+    border-radius: 14px !important;
+    background: rgba(16, 19, 28, 0.7) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+
+  #view-prop .prop-empty-box .btn-add-trade {
+    width: 100% !important;
+    max-width: 240px !important;
+    height: 42px !important;
+    margin-top: 8px !important;
+    border-radius: 11px !important;
+  }
+
+  #view-prop .prop-card {
+    padding: 16px !important;
+    border-radius: 14px !important;
+    gap: 12px !important;
+  }
+}

@@ -2169,6 +2169,14 @@ renderAll = function() {
     }
   };
 })();
+// Синхронизация подсветки активной вкладки в нижней мобильной капсуле
+const _syncMobileDockSwitchTab = switchTab;
+switchTab = function(tab, el) {
+  _syncMobileDockSwitchTab(tab, el);
+  document.querySelectorAll('.mnav-btn').forEach(function(btn) {
+    btn.classList.toggle('active', btn.dataset.tab === tab);
+  });
+};
 
 
 
