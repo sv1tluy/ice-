@@ -690,110 +690,13 @@
 
 
 
-  <!-- DRAWER: ДЕТАЛЬНЫЙ ПРОСМОТР И РЕДАКТИРОВАНИЕ СДЕЛКИ -->
-  <div class="drawer-backdrop" id="tradeDrawerBackdrop" onclick="closeTradeDrawer()">
-    <aside class="trade-drawer" onclick="event.stopPropagation()">
-      <div class="drawer-head">
-        <div>
-          <div class="drawer-title-row">
-            <span id="dwPairTitle" class="dw-pair">BTCUSDT</span>
-            <span id="dwOutcomeBadge" class="tag-dir tag-long">WIN</span>
-          </div>
-          <div class="sub-hint" id="dwSubDate">2026-12-26 · New York</div>
-        </div>
-        <button class="btn-del close-x" onclick="closeTradeDrawer()">✕</button>
-      </div>
+  @media (max-width: 820px) {
+  #tradeDrawerBackdrop.overlay {
+    padding: 0 !important;
+    align-items: flex-end !important;
+  }
+}
 
-      <div class="drawer-tabs">
-        <button class="dw-tab active" onclick="switchDrawerTab('edit', this)">Детали и правка</button>
-        <button class="dw-tab" onclick="switchDrawerTab('shots', this)">Скриншоты (<span id="dwShotsCount">0</span>)</button>
-        <button class="dw-tab" onclick="switchDrawerTab('history', this)">История по паре</button>
-      </div>
-
-      <form id="editTradeForm" class="dw-pane active" onsubmit="updateTrade(event)">
-        <input type="hidden" id="edId" />
-        <div class="form-grid">
-          <div class="form-group">
-            <label>Дата *</label>
-            <input type="date" id="edDate" required />
-          </div>
-          <div class="form-group">
-            <label>Пара / Тикер *</label>
-            <input type="text" id="edPair" required />
-          </div>
-          <div class="form-group">
-            <label>Направление</label>
-            <select id="edDir">
-              <option value="Long">Long</option>
-              <option value="Short">Short</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Net P&L ($) *</label>
-            <input type="number" step="any" id="edRet" required />
-          </div>
-                    <div class="form-group">
-            <label>Риск (%)</label>
-            <input type="number" step="any" id="edRiskPct" oninput="recalcEditForm('riskPct')" />
-          </div>
-          <div class="form-group">
-            <label>Риск ($)</label>
-            <input type="number" step="any" id="edRisk" oninput="recalcEditForm('riskUsd')" />
-          </div>
-          <div class="form-group">
-            <label>R:R</label>
-            <input type="number" step="any" id="edRr" oninput="recalcEditForm('rr')" />
-          </div>
-          <div class="form-group">
-            <label>Результат (%)</label>
-            <input type="number" step="any" id="edRetPct" oninput="recalcEditForm('retPct')" />
-          </div>
-
-          <div class="form-group">
-            <label>Сессия</label>
-            <select id="edSession">
-              <option value="London">London</option>
-              <option value="New York">New York</option>
-              <option value="Asia">Asia</option>
-              <option value="Sydney">Sydney</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Сетап</label>
-            <input type="text" id="edSetup" />
-          </div>
-          <div class="form-group full">
-            <label>Счёт (Account)</label>
-            <input type="text" id="edAccount" />
-          </div>
-          <div class="form-group full">
-            <label>Заметка / Разбор сделки</label>
-            <textarea id="edNote" rows="4" placeholder="Что сработало, какие были эмоции, ошибки..."></textarea>
-          </div>
-        </div>
-
-        <div class="drawer-footer">
-          <button type="button" class="pill-btn btn-danger-outline" onclick="deleteFromDrawer()">Удалить</button>
-          <button type="submit" class="btn-add-trade btn-inline">Сохранить изменения</button>
-        </div>
-      </form>
-
-      <div id="dw-pane-shots" class="dw-pane">
-        <div class="shot-upload-box">
-          <label class="pill-btn" style="cursor:pointer;">
-            Загрузить скриншот к сделке
-            <input type="file" id="edAddPhoto" accept="image/*" style="display:none;" onchange="uploadPhotoToTrade(event)" />
-          </label>
-        </div>
-        <div id="dwShotsList" class="dw-shots-list"></div>
-      </div>
-
-      <div id="dw-pane-history" class="dw-pane">
-        <div class="dw-pair-stats" id="dwPairStats"></div>
-        <div id="dwPairHistoryList" class="notes-list"></div>
-      </div>
-    </aside>
-  </div>
 
   <!-- DRAWER: СДЕЛКИ ЗА ВЫБРАННЫЙ ДЕНЬ КАЛЕНДАРЯ -->
   <div class="drawer-backdrop" id="dayDrawerBackdrop" onclick="closeDayDrawer()">

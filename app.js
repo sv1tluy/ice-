@@ -2160,6 +2160,93 @@ openTradeModal = function(presetDate) {
   recalcTradeForm('riskPct');
   updateTradeHeroCard();
 };
+// --- Живая карточка результата в окне редактирования старых сделок ---
+var currentEditOutcome = 'Win';
+
+function updateEditHeroCard() {
+  const pctEl = document.getElementById('edHeroPct');
+  const usdEl = document.getElementById('edHeroUsd');
+  const lineEl = document.getElementById('edSparkLine');
+  const areaEl = document.getElementById('edSparkArea');
+  if (!pctEl) return;
+
+  const pct = parseFloat(document.getElementById('edRetPct')?.value) || 0;
+  const usd = parseFloat(document.getElementById('edRet')?.value) || 0;
+  const acc = document.getElementById('edAccount')?.value || 'Main';
+  const cur = String.fromCharCode(36);
+
+  const sign = pct > 0 ? '+' : (pct < 0 ? '-' : '+');
+  pctEl.textContent = sign + Math.abs(pct).toFixed(2) + '%';
+
+  const uSign = usd >= 0 ? '+' : '-';
+  if (usdEl) usdEl.textContent = uSign + cur + Math.abs(usd).toFixed(2) + ' · Счёт: ' + acc;
+
+  pctEl.classList.remove('pos', 'neg', 'be');
+  document.querySelectorAll('.ed-out-pill').forEach(b => b.classList.remove('active', 'win', 'loss', 'be'));
+
+  if (pct > 0 || usd > 0) {
+    pctEl.classList.add('pos');
+    document.querySelector('.ed-out-pill[data-out="Win"]')?.classList.add('active', 'win');
+    if (lineEl) {
+      lineEl.setAttribute('d', 'M4,46 L28,38 L52,41 L78,26 L104,22 L136,8');
+      lineEl.setAttribute('stroke', '#10b981');
+    }
+    if (areaEl) {
+      areaEl.setAttribute('d', 'M4,46 L28,38 L52,41 L78,26 L104,22 L136,8 L136,52 L4,52 Z');
+      areaEl.setAttribute('fill', 'url(#tsGradGreen)');
+    }
+  } else if (pct < 0 || usd < 0) {
+    pctEl.classList.add('neg');
+    document.querySelector('.ed-out-pill[data-out="Loss"]')?.classList.add('active', 'loss');
+    if (lineEl) {
+      lineEl.setAttribute('d', 'M4,10 L28,18 L52,15 L78,30 L104,34 L136,46');
+      lineEl.setAttribute('stroke', '#ef4444');
+    }
+    if (areaEl) {
+      areaEl.setAttribute('d', 'M4,10 L28,18 L52,15 L78,30 L104,34 L136,46 L136,52 L4,52 Z');
+      areaEl.setAttribute('fill', 'url(#tsGradRed)');
+    }
+  } else {
+    pctEl.classList.add('be');
+    document.querySelector('.ed-out-pill[data-out="BE"]')?.classList.add('active', 'be');
+    if (lineEl) {
+      lineEl.setAttribute('d', 'M4,28 L136,28');
+      lineEl.setAttribute('stroke', '#60a5fa');
+    }
+    if (areaEl) areaEl.setAttribute('d', '');
+  }
+}
+
+function setEditOutcome(outcome, btnEl) {
+  currentEditOutcome = outcome;
+  const cap = getAccountCapitalByName(document.getElementById('edAccount')?.value);
+  const riskPct = parseFloat(document.getElementById('edRiskPct')?.value) || 1;
+  const rr = Math.abs(parseFloat(document.getElementById('edRr')?.value) || 1);
+  const retPctEl = document.getElementById('edRetPct');
+  const retUsdEl = document.getElementById('edRet');
+
+  let newPct = 0;
+  if (outcome === 'Win') newPct = +(riskPct * rr).toFixed(2);
+  else if (outcome === 'Loss') newPct = -Math.abs(riskPct);
+
+  if (retPctEl) retPctEl.value = newPct;
+  if (retUsdEl) retUsdEl.value = +(cap * (newPct / 100)).toFixed(2);
+  updateEditHeroCard();
+}
+
+const _prevRecalcEditForm = recalcEditForm;
+recalcEditForm = function(source) {
+  _prevRecalcEditForm(source);
+  updateEditHeroCard();
+};
+
+const _prevOpenTradeDrawerHero = openTradeDrawer;
+openTradeDrawer = function(id) {
+  _prevOpenTradeDrawerHero(id);
+  renderDrawerShots(activeDrawerTrade);
+  renderDrawerHistory(activeDrawerTrade);
+  updateEditHeroCard();
+};
 
 
 initApp();
