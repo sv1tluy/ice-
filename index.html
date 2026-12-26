@@ -478,18 +478,20 @@
           </div>
         </div>
 
-        <!-- Блок переноса сделок со старого журнала -->
+                <!-- Блок переноса сделок со старого журнала (кодом или файлом) -->
         <div class="import-box">
           <div class="import-title">Перенос сделок со старого журнала</div>
-          <div class="sub-hint" style="margin-bottom:10px;">
-            Поддерживаются файлы <b>.json</b> (экспорт старого дневника) и <b>.csv</b> (таблица Excel / Google Sheets). Сделки автоматически загрузятся в базу.
+          <div class="sub-hint" style="margin-bottom:8px;">
+            Вставьте JSON-код из старого журнала в поле ниже и нажмите «Импортировать код» (или выберите файл).
           </div>
+          <textarea id="importJsonTextarea" rows="4" placeholder='{"name":"Ice","trades":[...]}' style="width:100%;margin-bottom:10px;font-family:monospace;font-size:11.5px;"></textarea>
           <div class="import-actions">
-            <label class="pill-btn btn-ai" style="cursor:pointer;">
-              Импортировать файл (.json / .csv)
+            <button type="button" class="btn-add-trade btn-inline" onclick="handleImportTradesText()">Импортировать код</button>
+            <label class="pill-btn" style="cursor:pointer;">
+              Из файла (.json / .csv)
               <input type="file" id="importTradesFile" accept=".json,.csv,application/json,text/csv" style="display:none;" onchange="handleImportTradesFile(event)" />
             </label>
-            <button type="button" class="pill-btn" onclick="exportTradesBackup()">Скачать бэкап (.json)</button>
+            <button type="button" class="pill-btn" onclick="exportTradesBackup()">Бэкап (.json)</button>
           </div>
           <div id="importStatusMsg" class="sub-hint" style="margin-top:8px;"></div>
         </div>

@@ -1952,6 +1952,55 @@ openTradeDrawer = function(id) {
     }
   });
 };
+// --- Импорт сделок вставкой JSON-кода текстом ---
+async function handleImportTradesText() {
+  const ta = document.getElementById('importJsonTextarea');
+  const st = document.getElementById('importStatusMsg');
+  if (!ta) return;
+
+  const text = ta.value.trim();
+  if (!text) {
+    if (st) st.innerHTML = '<span class="c-red">Вставьте JSON-код в поле выше.</span>';
+    return;
+  }
+
+  try {
+    const parsed = JSON.parse(text);
+    const items = Array.isArray(parsed)
+      ? parsed
+      : (Array.isArray(parsed.trades) ? parsed.trades : (Array.isArray(parsed.data) ? parsed.data : []));
+
+    if (!items.length) {
+      if (st) st.innerHTML = '<span class="c-red">В коде не найдены сделки (массив trades пуст).</span>';
+      return;
+    }
+
+    const norm = items.map(normalizeImportedTrade);
+
+    if (isDemo || !sb || !currentUser) {
+      norm.forEach((t, i) => { t.id = 'imp_' + Date.now() + '_' + i; });
+      rawTrades = [...rawTrades, ...norm];
+      updateFilters();
+      renderAll();
+      ta.value = '';
+      if (st) st.innerHTML = '<span class="c-green">Импортировано ' + norm.length + ' сделок в текущий просмотр!</span>';
+      return;
+    }
+
+    if (st) st.textContent = 'Загрузка ' + norm.length + ' сделок в базу...';
+    const { error } = await sb.from('trades').insert(norm);
+    if (error) {
+      if (st) st.innerHTML = '<span class="c-red">Ошибка импорта: ' + error.message + '</span>';
+      return;
+    }
+
+    ta.value = '';
+    await loadTrades();
+    if (st) st.innerHTML = '<span class="c-green">Успешно перенесено ' + norm.length + ' сделок в базу!</span>';
+  } catch (err) {
+    if (st) st.innerHTML = '<span class="c-red">Ошибка формата JSON: ' + err.message + '</span>';
+  }
+}
 
 
 
