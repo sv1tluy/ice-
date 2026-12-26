@@ -2141,3 +2141,121 @@ select, select option {
 .topbar-custom-menu[style*="flex"] {
   display: flex !important;
 }
+/* =========================================================
+   КАСТОМНЫЕ ВЫПАДАЮЩИЕ МЕНЮ В КАРТОЧКАХ СДЕЛОК И ОПТИМИЗАЦИЯ
+   ========================================================= */
+.sheet-dd-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.sheet-dd-btn {
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  background: #0b0d14;
+  border: 1px solid #222638;
+  border-radius: 10px;
+  color: #f3f4f8;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.sheet-dd-btn:hover {
+  border-color: #363e5c;
+}
+
+.sheet-dd-wrap.open .sheet-dd-btn {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.22);
+}
+
+.sheet-dd-arrow {
+  font-size: 10px;
+  color: var(--text-muted);
+  transition: transform 0.15s;
+}
+
+.sheet-dd-wrap.open .sheet-dd-arrow {
+  transform: rotate(180deg);
+  color: #a29bfe;
+}
+
+.sheet-dd-list {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  background: #141724;
+  border: 1px solid #2a3048;
+  border-radius: 12px;
+  padding: 4px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.88);
+  z-index: 3000;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 200px;
+  overflow-y: auto;
+  animation: popDrop 0.14s ease-out;
+}
+
+.sheet-dd-wrap.open .sheet-dd-list {
+  display: flex;
+}
+
+.sheet-dd-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: 0.12s;
+}
+
+.sheet-dd-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.sheet-dd-item.active {
+  background: rgba(108, 92, 231, 0.22);
+  color: #fff;
+  font-weight: 600;
+}
+
+.sheet-dd-item.active::after {
+  content: '✓';
+  color: #a29bfe;
+  font-size: 11px;
+}
+
+/* Оптимизация плотности и скролла в карточке сделки */
+#tradeDrawerBackdrop .ts-body,
+#tradeModal .ts-body {
+  padding: 10px 12px 24px !important;
+  gap: 8px !important;
+}
+
+#tradeDrawerBackdrop .ts-card,
+#tradeModal .ts-card {
+  padding: 10px 11px !important;
+}
+
+#tradeDrawerBackdrop textarea,
+#tradeModal textarea {
+  min-height: 68px;
+  line-height: 1.4;
+  padding: 8px 10px !important;
+  font-size: 12.5px !important;
+}

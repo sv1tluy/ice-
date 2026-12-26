@@ -1497,6 +1497,105 @@ function renderTopbarDropdownButtons() {
     }).join('');
   });
 }
+// --- Кастомные выпадающие списки в карточках сделок ---
+function buildSheetDropdowns() {
+  const selectIds = ['fDir', 'fSession', 'edDir', 'edSession'];
+  selectIds.forEach(function(id) {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    sel.style.setProperty('display', 'none', 'important');
+
+    let wrap = sel.parentElement.querySelector('.sheet-dd-wrap[data-for="' + id + '"]');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.className = 'sheet-dd-wrap';
+      wrap.dataset.for = id;
+      wrap.innerHTML =
+        '<button type="button" class="sheet-dd-btn">' +
+          '<span class="sheet-dd-val"></span>' +
+          '<span class="sheet-dd-arrow">▼</span>' +
+        '</button>' +
+        '<div class="sheet-dd-list"></div>';
+
+      wrap.querySelector('.sheet-dd-btn').addEventListener('click', function(e) {
+        e.stopPropagation();
+        const wasOpen = wrap.classList.contains('open');
+        document.querySelectorAll('.sheet-dd-wrap.open').forEach(w => w.classList.remove('open'));
+        if (!wasOpen) wrap.classList.add('open');
+      });
+
+      sel.parentElement.appendChild(wrap);
+    }
+
+    const curOpt = sel.options[sel.selectedIndex] || sel.options[0];
+    wrap.querySelector('.sheet-dd-val').textContent = curOpt ? curOpt.textContent : '';
+
+    const listEl = wrap.querySelector('.sheet-dd-list');
+    listEl.innerHTML = Array.from(sel.options).map(function(opt, idx) {
+      const isAct = idx === sel.selectedIndex;
+      return '<div class="sheet-dd-item ' + (isAct ? 'active' : '') + '" data-idx="' + idx + '">' + opt.textContent + '</div>';
+    }).join('');
+
+    listEl.querySelectorAll('.sheet-dd-item').forEach(function(item) {
+      item.addEventListener('click', function(e) {
+        e.stopPropagation();
+        sel.selectedIndex = Number(this.dataset.idx);
+        wrap.classList.remove('open');
+        buildSheetDropdowns();
+        sel.dispatchEvent(new Event('change'));
+      });
+    });
+  });
+
+  // Выпадающий список созданных счетов для полей fAccount и edAccount
+  ['fAccount', 'edAccount'].forEach(function(inpId) {
+    const inp = document.getElementById(inpId);
+    if (!inp) return;
+    const accNames = [...new Set(['Main', ...getPropAccounts().map(a => a.name)])];
+    let wrap = inp.parentElement.querySelector('.sheet-dd-wrap[data-for="' + inpId + '"]');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.className = 'sheet-dd-wrap';
+      wrap.dataset.for = inpId;
+      wrap.innerHTML = '<div class="sheet-dd-list"></div>';
+      inp.parentElement.appendChild(wrap);
+
+      inp.addEventListener('focus', function() {
+        document.querySelectorAll('.sheet-dd-wrap.open').forEach(w => w.classList.remove('open'));
+        wrap.classList.add('open');
+      });
+    }
+    const listEl = wrap.querySelector('.sheet-dd-list');
+    listEl.innerHTML = accNames.map(function(name) {
+      const isAct = inp.value.trim() === name;
+      return '<div class="sheet-dd-item ' + (isAct ? 'active' : '') + '">' + name + '</div>';
+    }).join('');
+    listEl.querySelectorAll('.sheet-dd-item').forEach(function(item) {
+      item.addEventListener('click', function(e) {
+        e.stopPropagation();
+        inp.value = this.textContent;
+        wrap.classList.remove('open');
+        inp.dispatchEvent(new Event('input'));
+      });
+    });
+  });
+}
+
+document.addEventListener('click', function() {
+  document.querySelectorAll('.sheet-dd-wrap.open').forEach(w => w.classList.remove('open'));
+});
+
+const _ddOpenTradeModal = openTradeModal;
+openTradeModal = function(presetDate) {
+  _ddOpenTradeModal(presetDate);
+  buildSheetDropdowns();
+};
+
+const _ddOpenTradeDrawer = openTradeDrawer;
+openTradeDrawer = function(id) {
+  _ddOpenTradeDrawer(id);
+  buildSheetDropdowns();
+};
 
 
 
