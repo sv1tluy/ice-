@@ -2378,6 +2378,63 @@ renderPropAccounts = function() {
     }
   });
 });
+renderDayPlanCalendar = function() {
+  const label = document.getElementById('dpCalMonthLabel');
+  const grid = document.getElementById('dpCalDaysGrid');
+  if (!label || !grid) return;
+
+  const year = planViewDate.getFullYear();
+  const month = planViewDate.getMonth();
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  label.textContent = monthNames[month] + ' ' + year;
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const mmStr = String(month + 1).padStart(2, '0');
+  const selectedStr = document.getElementById('planDate')?.value || new Date().toISOString().slice(0, 10);
+
+  const allPlans = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  let plannedCount = 0;
+  let html = '';
+  const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+
+  for (let i = 0; i < totalCells; i++) {
+    const dayNum = i - firstDay + 1;
+    if (dayNum < 1 || dayNum > daysInMonth) {
+      html += '<div class="cal-cell empty"></div>';
+    } else {
+      const dateStr = year + '-' + mmStr + '-' + String(dayNum).padStart(2, '0');
+      const planObj = allPlans[dateStr];
+      const hasPlan = Boolean(planObj);
+      if (hasPlan) plannedCount++;
+
+      const shortBias = hasPlan && planObj.bias
+        ? planObj.bias.split(' ')[0]
+        : '';
+
+      const planCls = hasPlan ? ' has-day-plan' : '';
+      const selCls = dateStr === selectedStr ? ' selected-plan-day' : '';
+
+      html += '<div class="cal-cell' + planCls + selCls + '" onclick="selectDayPlanDate(\'' + dateStr + '\')">' +
+        '<div class="cal-day-num">' + dayNum + '</div>' +
+        '<div class="cal-day-info">' +
+          (hasPlan ? '<div class="dp-bias-badge">' + (shortBias || 'План') + '</div>' : '') +
+        '</div>' +
+      '</div>';
+    }
+  }
+
+  grid.innerHTML = html;
+
+  const pnlPill = document.getElementById('dpMonthPnlPill');
+  if (pnlPill) pnlPill.style.display = 'none';
+
+  const cntPill = document.getElementById('dpPlannedDaysPill');
+  if (cntPill) {
+    cntPill.textContent = plannedCount + (plannedCount === 1 ? ' план' : (plannedCount >= 2 && plannedCount <= 4 ? ' плана' : ' планов'));
+    cntPill.className = 'stat-pill ' + (plannedCount > 0 ? 'pos' : '');
+  }
+};
 
 
 

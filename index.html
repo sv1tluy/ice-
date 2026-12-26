@@ -399,15 +399,41 @@
       </div>
     </div>
 
-    <!-- VIEW: ПЛАН ДНЯ -->
+        <!-- VIEW: ПЛАН ДНЯ -->
     <div class="content view-section" id="view-dayplan">
+      <!-- Интерактивный календарь для раздела План дня -->
+      <div class="card" id="dayPlanCalCard">
+        <div class="cal-topbar">
+          <div class="cal-nav">
+            <button type="button" class="pill-btn" onclick="changePlanMonth(-1)">‹</button>
+            <div class="cal-month" id="dpCalMonthLabel">December 2026</div>
+            <button type="button" class="pill-btn" onclick="changePlanMonth(1)">›</button>
+            <button type="button" class="pill-btn" onclick="changePlanMonth(0)">This month</button>
+          </div>
+          <div class="monthly-stats">
+            <span class="stat-pill" id="dpMonthPnlPill">0.00%</span>
+            <span class="stat-pill" id="dpPlannedDaysPill">0 планов</span>
+          </div>
+        </div>
+        <div class="cal-weekdays">
+          <div class="cal-wd">Sun</div>
+          <div class="cal-wd">Mon</div>
+          <div class="cal-wd">Tue</div>
+          <div class="cal-wd">Wed</div>
+          <div class="cal-wd">Thu</div>
+          <div class="cal-wd">Fri</div>
+          <div class="cal-wd">Sat</div>
+        </div>
+        <div class="cal-days" id="dpCalDaysGrid"></div>
+      </div>
+
       <div class="card">
         <div class="card-header">
           <div>
             <div style="font-size:16px;font-weight:700;">План дня</div>
             <div class="sub-hint">Определение направления (Bias), ключевых зон ликвидности и сценария</div>
           </div>
-          <input type="date" id="planDate" onchange="loadDayPlan()" />
+          <input type="date" id="planDate" onchange="onPlanDateInputChanged()" />
         </div>
         <div class="form-grid">
           <div class="form-group">
@@ -428,10 +454,11 @@
           </div>
         </div>
         <div class="modal-actions">
-          <button class="btn-add-trade btn-inline" onclick="saveDayPlan()">Сохранить план дня</button>
+          <button type="button" class="btn-add-trade btn-inline" onclick="saveDayPlan()">Сохранить план дня</button>
         </div>
       </div>
     </div>
+
 
     <!-- VIEW: ПРАВИЛА -->
     <div class="content view-section" id="view-rules">

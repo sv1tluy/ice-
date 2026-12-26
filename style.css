@@ -2566,3 +2566,31 @@ tr.trade-row-selected {
     gap: 12px !important;
   }
 }
+/* Яркая подсветка дней, на которые записан план дня */
+#dpCalDaysGrid .cal-cell.has-day-plan {
+  background: rgba(108, 92, 231, 0.24) !important;
+  border-color: rgba(139, 92, 246, 0.65) !important;
+}
+
+#dpCalDaysGrid .cal-cell.has-day-plan .cal-day-num {
+  color: #e9d5ff !important;
+  font-weight: 700 !important;
+}
+
+#dpCalDaysGrid .cal-cell.selected-plan-day {
+  border: 2px solid #a78bfa !important;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.32) !important;
+}
+
+.dp-bias-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #ddd6fe;
+  background: rgba(108, 92, 231, 0.35);
+  padding: 2px 5px;
+  border-radius: 5px;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
