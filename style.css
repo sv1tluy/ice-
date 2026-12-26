@@ -3220,3 +3220,25 @@ input[type="checkbox"]:checked::after,
     font-size: 13px !important;
   }
 }
+/* Отдельная вкладка TradingView */
+@media (max-width: 820px) {
+  #standaloneTvContainer {
+    height: 430px !important;
+  }
+}
+/* Полноэкранный терминал TradingView один в один */
+#view-tv .card {
+  padding: 10px !important;
+}
+
+#standaloneTvContainer {
+  height: calc(100vh - 150px) !important;
+  min-height: 540px !important;
+}
+
+@media (max-width: 820px) {
+  #standaloneTvContainer {
+    height: calc(100vh - 185px) !important;
+    min-height: 440px !important;
+  }
+}

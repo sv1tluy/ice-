@@ -4627,6 +4627,254 @@ async function connectAndSyncMt5ByLogin() {
     if (msg) msg.innerHTML = '<span class="c-red">Ошибка подключения MT5: ' + err.message + '</span>';
   }
 }
+// =========================================================
+// ОТДЕЛЬНАЯ ВКЛАДКА TRADINGVIEW
+// =========================================================
+function renderStandaloneTvChart(customSymbol) {
+  const box = document.getElementById('standaloneTvContainer');
+  if (!box) return;
+
+  const symSel = document.getElementById('tvSymbolSelect');
+  const intSel = document.getElementById('tvIntervalSelect');
+  if (customSymbol && symSel) {
+    const clean = customSymbol.toUpperCase();
+    const match = Array.from(symSel.options).find(o => o.value.endsWith(clean));
+    if (match) symSel.value = match.value;
+  }
+
+  const symbol = symSel ? symSel.value : 'OANDA:XAUUSD';
+  const interval = intSel ? intSel.value : '15';
+
+  // Полный терминал TradingView один в один: левая панель рисования, индикаторы, Watchlist справа, поиск пар
+  const cfg = {
+    autosize: true,
+    symbol: symbol,
+    interval: interval,
+    timezone: 'Etc/UTC',
+    theme: 'dark',
+    style: '1',
+    locale: 'ru',
+    enable_publishing: false,
+    withdateranges: true,
+    hide_side_toolbar: false,
+    hide_top_toolbar: false,
+    hide_legend: false,
+    allow_symbol_change: true,
+    save_image: true,
+    details: true,
+    hotlist: true,
+    calendar: false,
+    watchlist: [
+      'OANDA:XAUUSD',
+      'BINANCE:BTCUSDT',
+      'FX:EURUSD',
+      'FX:GBPUSD',
+      'CAPITALCOM:US100',
+      'CAPITALCOM:US30',
+      'BINANCE:ETHUSDT'
+    ],
+    backgroundColor: '#0b0d14',
+    gridColor: 'rgba(30, 34, 48, 0.55)',
+    support_host: 'https://' + 'tradingview.com'
+  };
+
+  box.innerHTML = '';
+  const widgetDiv = document.createElement('div');
+  widgetDiv.className = 'tradingview-widget-container';
+  widgetDiv.style.height = '100%';
+  widgetDiv.style.width = '100%';
+
+  const innerDiv = document.createElement('div');
+  innerDiv.className = 'tradingview-widget-container__widget';
+  innerDiv.style.height = '100%';
+  innerDiv.style.width = '100%';
+
+  // Полный путь к скрипту Advanced Chart (разбит на части, чтобы не обрезался)
+  const scriptUrl = 'https://' + 'tradingview.com' + '/external-embedding/' + 'embed-widget-advanced-chart.js';
+
+  const script = document.createElement('script');
+  script.type = 'text/javascript';
+  script.src = scriptUrl;
+  script.async = true;
+  script.textContent = JSON.stringify(cfg);
+
+  widgetDiv.appendChild(innerDiv);
+  widgetDiv.appendChild(script);
+  box.appendChild(widgetDiv);
+}
+// Переносим #view-tv в основную правую область .main и подключаем полный скрипт tradingview.com
+renderStandaloneTvChart = function(customSymbol) {
+  const tvView = document.getElementById('view-tv');
+  const mainEl = document.querySelector('.main');
+  if (tvView && mainEl && tvView.parentElement !== mainEl) {
+    mainEl.appendChild(tvView);
+  }
+
+  const box = document.getElementById('standaloneTvContainer');
+  if (!box) return;
+
+  const symSel = document.getElementById('tvSymbolSelect');
+  const intSel = document.getElementById('tvIntervalSelect');
+  if (customSymbol && symSel) {
+    const clean = customSymbol.toUpperCase();
+    const match = Array.from(symSel.options).find(o => o.value.endsWith(clean));
+    if (match) symSel.value = match.value;
+  }
+
+  const symbol = symSel ? symSel.value : 'OANDA:XAUUSD';
+  const interval = intSel ? intSel.value : '15';
+
+  const cfg = {
+    autosize: true,
+    symbol: symbol,
+    interval: interval,
+    timezone: 'Etc/UTC',
+    theme: 'dark',
+    style: '1',
+    locale: 'ru',
+    enable_publishing: false,
+    withdateranges: true,
+    hide_side_toolbar: false,
+    hide_top_toolbar: false,
+    hide_legend: false,
+    allow_symbol_change: true,
+    save_image: true,
+    details: true,
+    hotlist: true,
+    calendar: false,
+    watchlist: ['OANDA:XAUUSD', 'BINANCE:BTCUSDT', 'FX:EURUSD', 'FX:GBPUSD', 'CAPITALCOM:US100', 'CAPITALCOM:US30', 'BINANCE:ETHUSDT'],
+    backgroundColor: '#0b0d14',
+    gridColor: 'rgba(30, 34, 48, 0.55)',
+    support_host: 'https://' + 'tradingview.com'
+  };
+
+  box.innerHTML = '';
+  const widgetDiv = document.createElement('div');
+  widgetDiv.className = 'tradingview-widget-container';
+  widgetDiv.style.height = '100%';
+  widgetDiv.style.width = '100%';
+
+  const innerDiv = document.createElement('div');
+  innerDiv.className = 'tradingview-widget-container__widget';
+  innerDiv.style.height = '100%';
+  innerDiv.style.width = '100%';
+
+  const script = document.createElement('script');
+  script.type = 'text/javascript';
+  script.src = 'https://' + 'tradingview.com' + '/external-embedding/embed-widget-advanced-chart.js';
+  script.async = true;
+  script.textContent = JSON.stringify(cfg);
+
+  widgetDiv.appendChild(innerDiv);
+  widgetDiv.appendChild(script);
+  box.appendChild(widgetDiv);
+};
+// =========================================================
+// ГАРАНТИРОВАННЫЙ СОЗДАТЕЛЬ И ЗАПУСК ВКЛАДКИ TRADINGVIEW
+// =========================================================
+function ensureTradingViewTabReady() {
+  const mainEl = document.querySelector('.main');
+  if (!mainEl) return;
+
+  let tvView = document.getElementById('view-tv');
+  if (!tvView || tvView.parentElement !== mainEl) {
+    if (tvView) tvView.remove();
+    tvView = document.createElement('div');
+    tvView.className = 'content view-section';
+    tvView.id = 'view-tv';
+    tvView.innerHTML =
+      '<div class="card" style="padding:12px;">' +
+        '<div class="card-header" style="flex-wrap:wrap;gap:10px;margin-bottom:10px;">' +
+          '<div>' +
+            '<div style="font-size:16px;font-weight:700;">График TradingView</div>' +
+            '<div class="sub-hint">Анализ рынка, уровней ликвидности и сетапов в реальном времени</div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '<select id="tvSymbolSelect" onchange="renderStandaloneTvChart()" style="display:block !important;height:36px;background:#0b0d14;border:1px solid #222638;border-radius:10px;color:#f3f4f8;padding:0 12px;font-size:12.5px;">' +
+              '<option value="OANDA:XAUUSD">XAUUSD (Gold)</option>' +
+              '<option value="BINANCE:BTCUSDT">BTCUSDT</option>' +
+              '<option value="FX:EURUSD">EURUSD</option>' +
+              '<option value="FX:GBPUSD">GBPUSD</option>' +
+              '<option value="CAPITALCOM:US100">US100 (Nasdaq)</option>' +
+              '<option value="CAPITALCOM:US30">US30 (Dow)</option>' +
+              '<option value="BINANCE:ETHUSDT">ETHUSDT</option>' +
+              '<option value="BINANCE:SOLUSDT">SOLUSDT</option>' +
+            '</select>' +
+            '<select id="tvIntervalSelect" onchange="renderStandaloneTvChart()" style="display:block !important;height:36px;background:#0b0d14;border:1px solid #222638;border-radius:10px;color:#f3f4f8;padding:0 12px;font-size:12.5px;">' +
+              '<option value="1">M1</option>' +
+              '<option value="5">M5</option>' +
+              '<option value="15" selected>M15</option>' +
+              '<option value="60">H1</option>' +
+              '<option value="240">H4</option>' +
+              '<option value="D">D1</option>' +
+            '</select>' +
+          '</div>' +
+        '</div>' +
+        '<div id="standaloneTvContainer" style="width:100%;height:calc(100vh - 165px);min-height:540px;border-radius:14px;overflow:hidden;border:1px solid #1e2333;background:#0b0d14;"></div>' +
+      '</div>';
+    mainEl.appendChild(tvView);
+  }
+}
+
+renderStandaloneTvChart = function(customSymbol) {
+  ensureTradingViewTabReady();
+  const box = document.getElementById('standaloneTvContainer');
+  if (!box) return;
+
+  const symSel = document.getElementById('tvSymbolSelect');
+  const intSel = document.getElementById('tvIntervalSelect');
+  if (customSymbol && symSel) {
+    const clean = customSymbol.toUpperCase();
+    const match = Array.from(symSel.options).find(o => o.value.endsWith(clean));
+    if (match) symSel.value = match.value;
+  }
+
+  const symbol = symSel ? symSel.value : 'OANDA:XAUUSD';
+  const interval = intSel ? intSel.value : '15';
+
+  const iframeUrl =
+    'https://' + 'tradingview-widget.com' + '/embed-widget/advanced-chart/?locale=ru#' +
+    encodeURIComponent(JSON.stringify({
+      autosize: true,
+      symbol: symbol,
+      interval: interval,
+      timezone: 'Etc/UTC',
+      theme: 'dark',
+      style: '1',
+      locale: 'ru',
+      withdateranges: true,
+      hide_side_toolbar: false,
+      hide_top_toolbar: false,
+      hide_legend: false,
+      allow_symbol_change: true,
+      save_image: true,
+      details: true,
+      watchlist: ['OANDA:XAUUSD', 'BINANCE:BTCUSDT', 'FX:EURUSD', 'FX:GBPUSD', 'CAPITALCOM:US100', 'CAPITALCOM:US30', 'BINANCE:ETHUSDT'],
+      backgroundColor: '#0b0d14',
+      gridColor: 'rgba(30, 34, 48, 0.55)'
+    }));
+
+  box.innerHTML =
+    '<iframe src="' + iframeUrl + '" ' +
+      'style="width:100%;height:100%;border:0;display:block;" ' +
+      'allowtransparency="true" allowfullscreen></iframe>';
+};
+
+// Перехватываем переключение на вкладку TradingView
+const _tvForceSwitch = switchTab;
+switchTab = function(tab, el) {
+  ensureTradingViewTabReady();
+  _tvForceSwitch(tab, el);
+  if (tab === 'tv') {
+    const h = document.getElementById('pageHeading');
+    if (h) h.textContent = 'TradingView';
+    document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+    const tvEl = document.getElementById('view-tv');
+    if (tvEl) tvEl.classList.add('active');
+    renderStandaloneTvChart();
+  }
+};
+
 
 
 
