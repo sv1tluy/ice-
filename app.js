@@ -2240,13 +2240,6 @@ recalcEditForm = function(source) {
   updateEditHeroCard();
 };
 
-const _prevOpenTradeDrawerHero = openTradeDrawer;
-openTradeDrawer = function(id) {
-  _prevOpenTradeDrawerHero(id);
-  renderDrawerShots(activeDrawerTrade);
-  renderDrawerHistory(activeDrawerTrade);
-  updateEditHeroCard();
-};
 // --- Безопасное открытие старой сделки в новом окне ---
 openTradeDrawer = function(id) {
   const trade = rawTrades.find(t => String(t.id) === String(id));
