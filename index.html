@@ -549,90 +549,146 @@
     </div>
   </div>
 
-  <!-- MODAL: ADD TRADE -->
-  <div class="overlay" id="tradeModal">
-    <div class="modal">
-      <div class="modal-head">
-        <h3>Add New Trade</h3>
-        <button class="btn-del close-x" onclick="closeTradeModal()">✕</button>
+  <!-- MODAL: ADD TRADE (PREMIUM MOBILE & DESKTOP SHEET) -->
+  <div class="overlay" id="tradeModal" onclick="closeTradeModal()">
+    <div class="modal trade-sheet-modal" onclick="event.stopPropagation()">
+      <div class="ts-topbar">
+        <button type="button" class="ts-circle-btn" onclick="closeTradeModal()">‹</button>
+        <h3>Новая сделка</h3>
+        <button type="button" class="ts-circle-btn" onclick="closeTradeModal()">✕</button>
       </div>
-            <form id="tradeForm" onsubmit="saveTrade(event)">
-        <div class="outcome-pills">
-          <button type="button" class="out-pill active win" data-out="Win" onclick="setTradeOutcome('Win', this)">↗ Прибыль</button>
-          <button type="button" class="out-pill" data-out="Loss" onclick="setTradeOutcome('Loss', this)">↘ Убыток</button>
-          <button type="button" class="out-pill" data-out="BE" onclick="setTradeOutcome('BE', this)">⊖ Б/у</button>
+
+      <form id="tradeForm" onsubmit="saveTrade(event)" class="ts-body">
+        <!-- Карточка живого результата + мини-график -->
+        <div class="ts-card ts-hero-card">
+          <div class="ts-hero-top">
+            <div>
+              <div class="sub-hint">Результат сделки ⓘ</div>
+              <div class="ts-big-pct pos" id="tsHeroPct">+0.00%</div>
+              <div class="sub-hint" id="tsHeroUsd">+$0.00 · Счёт: Main</div>
+            </div>
+            <svg class="ts-sparkline" id="tsSparkSvg" viewBox="0 0 140 54">
+              <defs>
+                <linearGradient id="tsGradGreen" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#10b981" stop-opacity="0.35"/>
+                  <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+                </linearGradient>
+                <linearGradient id="tsGradRed" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ef4444" stop-opacity="0.35"/>
+                  <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path id="tsSparkArea" d="M4,46 L28,38 L52,41 L78,26 L104,22 L136,8 L136,52 L4,52 Z" fill="url(#tsGradGreen)"/>
+              <path id="tsSparkLine" d="M4,46 L28,38 L52,41 L78,26 L104,22 L136,8" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <div class="outcome-pills" style="margin-bottom:0;margin-top:12px;">
+            <button type="button" class="out-pill active win" data-out="Win" onclick="setTradeOutcome('Win', this)">↗ Прибыль</button>
+            <button type="button" class="out-pill" data-out="Loss" onclick="setTradeOutcome('Loss', this)">↘ Убыток</button>
+            <button type="button" class="out-pill" data-out="BE" onclick="setTradeOutcome('BE', this)">⊖ Б/у</button>
+          </div>
         </div>
 
-        <div class="form-grid">
-          <div class="form-group">
-            <label>Date *</label>
-            <input type="date" id="fDate" required />
+        <!-- 2 карточки: Инструмент и Направление -->
+        <div class="ts-two-cards">
+          <div class="ts-card ts-mini-card">
+            <label>Инструмент *</label>
+            <input type="text" id="fPair" list="pairsDatalist" placeholder="XAUUSD" required />
+            <datalist id="pairsDatalist">
+              <option value="XAUUSD"></option>
+              <option value="BTCUSDT"></option>
+              <option value="EURUSD"></option>
+              <option value="GBPUSD"></option>
+              <option value="NQ1!"></option>
+              <option value="SOLUSDT"></option>
+            </datalist>
           </div>
-          <div class="form-group">
-            <label>Pair / Ticker *</label>
-            <input type="text" id="fPair" placeholder="XAUUSD / BTCUSDT" required />
-          </div>
-          <div class="form-group">
-            <label>Direction</label>
+          <div class="ts-card ts-mini-card">
+            <label>Направление</label>
             <select id="fDir">
-              <option value="Long">Long</option>
-              <option value="Short">Short</option>
+              <option value="Long">Long (Покупка)</option>
+              <option value="Short">Short (Продажа)</option>
             </select>
-          </div>
-          <div class="form-group">
-            <label>Account</label>
-            <input type="text" id="fAccount" value="Main" oninput="recalcTradeForm('rr')" />
-          </div>
-          <div class="form-group">
-            <label>Риск (% от депозита)</label>
-            <input type="number" step="any" id="fRiskPct" placeholder="1.0" oninput="recalcTradeForm('riskPct')" />
-          </div>
-          <div class="form-group">
-            <label>Risk ($)</label>
-            <input type="number" step="any" id="fRisk" placeholder="100" oninput="recalcTradeForm('riskUsd')" />
-          </div>
-          <div class="form-group">
-            <label>R:R (1 : X)</label>
-            <input type="number" step="any" id="fRr" placeholder="2.0" oninput="recalcTradeForm('rr')" />
-          </div>
-          <div class="form-group">
-            <label>Результат (%)</label>
-            <input type="number" step="any" id="fRetPct" placeholder="+2.00" oninput="recalcTradeForm('retPct')" />
-          </div>
-          <div class="form-group">
-            <label>Net P&L ($) *</label>
-            <input type="number" step="any" id="fRet" placeholder="200 или -100" required oninput="recalcTradeForm('retUsd')" />
-          </div>
-          <div class="form-group">
-            <label>Session</label>
-            <select id="fSession">
-              <option value="London">London</option>
-              <option value="New York">New York</option>
-              <option value="Asia">Asia</option>
-              <option value="Sydney">Sydney</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Setup</label>
-            <input type="text" id="fSetup" placeholder="BOS + FVG" />
-          </div>
-          <div class="form-group">
-            <label>Screenshot (optional)</label>
-            <input type="file" id="fPhoto" accept="image/*" />
-          </div>
-          <div class="form-group full">
-            <label>Note</label>
-            <textarea id="fNote" rows="2" placeholder="Комментарий к сделке..."></textarea>
           </div>
         </div>
-        <div class="modal-actions">
-          <button type="button" class="pill-btn" onclick="closeTradeModal()">Cancel</button>
-          <button type="submit" class="btn-add-trade btn-inline">Save Trade</button>
+
+        <!-- Параметры сделки -->
+        <div class="ts-card">
+          <div class="ts-sec-title">Параметры сделки</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Риск (%)</label>
+              <input type="number" step="any" id="fRiskPct" value="1" placeholder="1.0" oninput="recalcTradeForm('riskPct')" />
+            </div>
+            <div class="form-group">
+              <label>Risk / Reward (1 : X)</label>
+              <input type="number" step="any" id="fRr" placeholder="2.0" oninput="recalcTradeForm('rr')" />
+            </div>
+            <div class="form-group">
+              <label>Дата *</label>
+              <input type="date" id="fDate" required />
+            </div>
+            <div class="form-group">
+              <label>Торговая сессия</label>
+              <select id="fSession">
+                <option value="London">London</option>
+                <option value="New York">New York</option>
+                <option value="Asia">Asia</option>
+                <option value="Sydney">Sydney</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Счёт (Account)</label>
+              <input type="text" id="fAccount" value="Main" oninput="recalcTradeForm('rr')" />
+            </div>
+            <div class="form-group">
+              <label>Сетап</label>
+              <input type="text" id="fSetup" placeholder="BOS + FVG" />
+            </div>
+            <div class="form-group">
+              <label>Результат (%)</label>
+              <input type="number" step="any" id="fRetPct" placeholder="0.00" oninput="recalcTradeForm('retPct')" />
+            </div>
+            <div class="form-group">
+              <label>Net P&L ($) *</label>
+              <input type="number" step="any" id="fRet" placeholder="0.00" required oninput="recalcTradeForm('retUsd')" />
+            </div>
+          </div>
+          <input type="hidden" id="fRisk" />
+        </div>
+
+        <!-- Скриншоты сделки: Вход и Выход -->
+        <div class="ts-card">
+          <div class="ts-sec-title">Скриншоты сделки</div>
+          <div class="ts-shots-grid">
+            <label class="ts-shot-slot" id="slotEntryLabel">
+              <input type="file" id="fPhoto" accept="image/*" style="display:none;" onchange="previewTradeSlot(event, 'slotEntryText')" />
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <span id="slotEntryText">Вход</span>
+            </label>
+            <label class="ts-shot-slot" id="slotExitLabel">
+              <input type="file" id="fPhotoExit" accept="image/*" style="display:none;" onchange="previewTradeSlot(event, 'slotExitText')" />
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <span id="slotExitText">Выход</span>
+            </label>
+          </div>
+          <div class="form-group full" style="margin-top:10px;">
+            <label>Заметка к сделке</label>
+            <textarea id="fNote" rows="2" placeholder="Логика входа, эмоции, выводы..."></textarea>
+          </div>
+        </div>
+
+        <div class="ts-footer-btns">
+          <button type="button" class="ts-btn-cancel" onclick="closeTradeModal()">Отмена</button>
+          <button type="submit" class="ts-btn-save">✓ Сохранить сделку</button>
         </div>
       </form>
-
     </div>
   </div>
+
+
+
 
   <!-- DRAWER: ДЕТАЛЬНЫЙ ПРОСМОТР И РЕДАКТИРОВАНИЕ СДЕЛКИ -->
   <div class="drawer-backdrop" id="tradeDrawerBackdrop" onclick="closeTradeDrawer()">

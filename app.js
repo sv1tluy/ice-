@@ -2077,6 +2077,89 @@ updateDisplayModeBtn = function() {
     }
   }, { passive: true });
 })();
+// --- Обновление карточки живого результата в окне новой сделки ---
+function updateTradeHeroCard() {
+  const pctEl = document.getElementById('tsHeroPct');
+  const usdEl = document.getElementById('tsHeroUsd');
+  const lineEl = document.getElementById('tsSparkLine');
+  const areaEl = document.getElementById('tsSparkArea');
+  if (!pctEl) return;
+
+  const pct = parseFloat(document.getElementById('fRetPct')?.value) || 0;
+  const usd = parseFloat(document.getElementById('fRet')?.value) || 0;
+  const acc = document.getElementById('fAccount')?.value || 'Main';
+  const cur = String.fromCharCode(36);
+
+  const sign = pct > 0 ? '+' : (pct < 0 ? '-' : '+');
+  pctEl.textContent = sign + Math.abs(pct).toFixed(2) + '%';
+
+  const uSign = usd >= 0 ? '+' : '-';
+  if (usdEl) usdEl.textContent = uSign + cur + Math.abs(usd).toFixed(2) + ' · Счёт: ' + acc;
+
+  pctEl.classList.remove('pos', 'neg', 'be');
+  if (pct > 0 || usd > 0) {
+    pctEl.classList.add('pos');
+    if (lineEl) {
+      lineEl.setAttribute('d', 'M4,46 L28,38 L52,41 L78,26 L104,22 L136,8');
+      lineEl.setAttribute('stroke', '#10b981');
+    }
+    if (areaEl) {
+      areaEl.setAttribute('d', 'M4,46 L28,38 L52,41 L78,26 L104,22 L136,8 L136,52 L4,52 Z');
+      areaEl.setAttribute('fill', 'url(#tsGradGreen)');
+    }
+  } else if (pct < 0 || usd < 0) {
+    pctEl.classList.add('neg');
+    if (lineEl) {
+      lineEl.setAttribute('d', 'M4,10 L28,18 L52,15 L78,30 L104,34 L136,46');
+      lineEl.setAttribute('stroke', '#ef4444');
+    }
+    if (areaEl) {
+      areaEl.setAttribute('d', 'M4,10 L28,18 L52,15 L78,30 L104,34 L136,46 L136,52 L4,52 Z');
+      areaEl.setAttribute('fill', 'url(#tsGradRed)');
+    }
+  } else {
+    pctEl.classList.add('be');
+    if (lineEl) {
+      lineEl.setAttribute('d', 'M4,28 L136,28');
+      lineEl.setAttribute('stroke', '#60a5fa');
+    }
+    if (areaEl) areaEl.setAttribute('d', '');
+  }
+}
+
+function previewTradeSlot(e, labelSpanId) {
+  const file = e.target.files[0];
+  const span = document.getElementById(labelSpanId);
+  if (!span) return;
+  const slot = span.closest('.ts-shot-slot');
+  if (file) {
+    span.textContent = '✓ ' + file.name.slice(0, 12);
+    if (slot) slot.classList.add('has-file');
+  } else {
+    span.textContent = labelSpanId.includes('Exit') ? 'Выход' : 'Вход';
+    if (slot) slot.classList.remove('has-file');
+  }
+}
+
+const _prevRecalcTradeForm = recalcTradeForm;
+recalcTradeForm = function(source) {
+  _prevRecalcTradeForm(source);
+  updateTradeHeroCard();
+};
+
+const _prevOpenTradeModalHero = openTradeModal;
+openTradeModal = function(presetDate) {
+  _prevOpenTradeModalHero(presetDate);
+  currentFormOutcome = 'Win';
+  document.querySelectorAll('.out-pill').forEach(b => {
+    b.classList.remove('active', 'win', 'loss', 'be');
+    if (b.dataset.out === 'Win') b.classList.add('active', 'win');
+  });
+  const rPct = document.getElementById('fRiskPct');
+  if (rPct && !rPct.value) rPct.value = '1';
+  recalcTradeForm('riskPct');
+  updateTradeHeroCard();
+};
 
 
 initApp();
