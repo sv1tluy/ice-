@@ -1879,3 +1879,20 @@ select option {
     align-items: flex-end !important;
   }
 }
+/* Фикс вкладок и селектов в карточке редактирования сделки */
+#tradeDrawerBackdrop .dw-pane {
+  display: none !important;
+}
+
+#tradeDrawerBackdrop .dw-pane.active {
+  display: flex !important;
+}
+
+#tradeDrawerBackdrop .cselect-wrap,
+#tradeDrawerBackdrop .cselect-trigger {
+  width: 100% !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  display: flex !important;
+  align-items: center !important;
+}
