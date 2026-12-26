@@ -1342,6 +1342,162 @@ initCustomSelects = function() {
     if (el) el.style.display = 'block';
   });
 };
+// --- Гарантированное восстановление всех кнопок шапки (ПК + Телефон) ---
+(function ensureAllTopbarButtons() {
+  const controls = document.querySelector('.topbar-controls');
+  if (controls) {
+    // 1. Кнопка "$ / %" на ПК
+    if (!document.getElementById('btnDisplayMode')) {
+      const modeBtn = document.createElement('button');
+      modeBtn.type = 'button';
+      modeBtn.className = 'pill-btn' + (displayMode === 'PCT' ? ' active-demo' : '');
+      modeBtn.id = 'btnDisplayMode';
+      modeBtn.textContent = displayMode === 'PCT' ? 'Режим: %' : 'Режим: $';
+      modeBtn.onclick = toggleDisplayMode;
+      const demoBtn = document.getElementById('btnDemo');
+      controls.insertBefore(modeBtn, demoBtn || controls.firstChild);
+    }
+    // 2. Кнопка "Виджеты" на ПК
+    if (!document.getElementById('btnEditDash')) {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'pill-btn';
+      editBtn.id = 'btnEditDash';
+      editBtn.textContent = 'Виджеты';
+      editBtn.onclick = toggleEditDashboard;
+      const addBtn = controls.querySelector('.btn-ai');
+      controls.insertBefore(editBtn, addBtn || null);
+    }
+  }
+
+  // 3. Мобильные круглые кнопки в правом углу шапки
+  const topbar = document.querySelector('.topbar');
+  const heading = document.getElementById('pageHeading');
+  if (topbar && heading) {
+    let headRow = topbar.querySelector('.topbar-head-row');
+    if (!headRow) {
+      headRow = document.createElement('div');
+      headRow.className = 'topbar-head-row';
+      const leftBox = document.createElement('div');
+      leftBox.className = 'mob-left-title';
+      leftBox.innerHTML = '<button type="button" class="mob-burger-btn" onclick="toggleMobileSidebar()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>';
+      leftBox.appendChild(heading);
+      headRow.appendChild(leftBox);
+      topbar.insertBefore(headRow, topbar.firstChild);
+    }
+
+    let rightBox = headRow.querySelector('.mob-top-actions');
+    if (!rightBox) {
+      rightBox = document.createElement('div');
+      rightBox.className = 'mob-top-actions';
+      headRow.appendChild(rightBox);
+    }
+
+    rightBox.innerHTML =
+      '<button type="button" class="mob-circle-btn ' + (displayMode === 'PCT' ? 'active' : '') + '" id="mobModeCircleBtn" onclick="toggleDisplayMode()">' + (displayMode === 'PCT' ? '%' : '$') + '</button>' +
+      '<button type="button" class="mob-circle-btn" id="mobFilterToggleBtn" onclick="toggleMobileFilters()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg></button>' +
+      '<button type="button" class="mob-circle-btn" onclick="switchTab(\'prop\')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></button>' +
+      '<button type="button" class="mob-circle-btn" id="mobEditWidgetBtn" onclick="toggleEditDashboard()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>';
+  }
+})();
+// --- Финальный фикс селектов и дублей кнопок в шапке ---
+initCustomSelects = function() {
+  document.querySelectorAll('select').forEach(function(sel) {
+    sel.style.display = sel.closest('.form-group, .ts-mini-card') ? 'block' : 'inline-block';
+  });
+};
+
+(function removeDuplicateTopbarBtns() {
+  const controls = document.querySelector('.topbar-controls');
+  if (!controls) return;
+  let seenMonth = false;
+  controls.querySelectorAll('button.pill-btn').forEach(function(btn) {
+    if (btn.textContent.trim() === 'This Month') {
+      if (seenMonth) btn.remove();
+      else seenMonth = true;
+    }
+  });
+})();
+// --- Принудительное наполнение и отображение текста в select ---
+(function fixSelectOptionsAndColor() {
+  const accSel = document.getElementById('filterAccount');
+  const pairSel = document.getElementById('filterPair');
+  if (accSel && accSel.options.length === 0) {
+    accSel.innerHTML = '<option value="ALL">All Accounts ($)</option>';
+  }
+  if (pairSel && pairSel.options.length === 0) {
+    pairSel.innerHTML = '<option value="ALL">Filters (All Pairs)</option>';
+  }
+  document.querySelectorAll('select').forEach(function(sel) {
+    if (sel.selectedIndex < 0 && sel.options.length > 0) sel.selectedIndex = 0;
+    sel.style.color = '#f3f4f8';
+    sel.style.webkitTextFillColor = '#f3f4f8';
+  });
+})();
+function renderTopbarDropdownButtons() {
+  const controls = document.querySelector('.topbar-controls');
+  const accSel = document.getElementById('filterAccount');
+  const pairSel = document.getElementById('filterPair');
+  if (!controls || !accSel || !pairSel) return;
+
+  const cur = String.fromCharCode(36);
+  const accounts = [...new Set(['Main', ...getPropAccounts().map(a => a.name), ...rawTrades.map(t => t.account).filter(Boolean)])];
+  const pairs = [...new Set(rawTrades.map(t => t.pair).filter(Boolean))];
+
+  const curAccVal = accSel.value || 'ALL';
+  accSel.innerHTML = '<option value="ALL">All Accounts (' + cur + ')</option>' + accounts.map(a => '<option value="' + a + '">' + a + '</option>').join('');
+  accSel.value = accounts.includes(curAccVal) ? curAccVal : 'ALL';
+
+  const curPairVal = pairSel.value || 'ALL';
+  pairSel.innerHTML = '<option value="ALL">Filters (All Pairs)</option>' + pairs.map(p => '<option value="' + p + '">' + p + '</option>').join('');
+  pairSel.value = pairs.includes(curPairVal) ? curPairVal : 'ALL';
+
+  [
+    { sel: accSel, btnId: 'btnFilterAccVisual', menuId: 'menuFilterAccVisual', fallback: 'All Accounts ($)' },
+    { sel: pairSel, btnId: 'btnFilterPairVisual', menuId: 'menuFilterPairVisual', fallback: 'Filters (All Pairs)' }
+  ].forEach(function(cfg) {
+    let btn = document.getElementById(cfg.btnId);
+    let menu = document.getElementById(cfg.menuId);
+
+    if (!btn) {
+      const wrap = document.createElement('div');
+      wrap.style.position = 'relative';
+      wrap.style.display = 'inline-block';
+
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = cfg.btnId;
+      btn.className = 'pill-btn';
+      btn.style.minWidth = '145px';
+      btn.style.justifyContent = 'space-between';
+
+      menu = document.createElement('div');
+      menu.id = cfg.menuId;
+      menu.className = 'topbar-custom-menu';
+
+      btn.onclick = function(e) {
+        e.stopPropagation();
+        const isOpen = menu.style.display === 'flex';
+        document.querySelectorAll('.topbar-custom-menu').forEach(m => m.style.display = 'none');
+        if (!isOpen) menu.style.display = 'flex';
+      };
+
+      wrap.appendChild(btn);
+      wrap.appendChild(menu);
+      controls.insertBefore(wrap, cfg.sel);
+    }
+
+    const curOpt = cfg.sel.options[cfg.sel.selectedIndex];
+    const labelText = curOpt ? curOpt.textContent : cfg.fallback;
+    btn.innerHTML = '<span>' + labelText + '</span><span style="opacity:0.7;font-size:10px;margin-left:8px;">▼</span>';
+
+    menu.innerHTML = Array.from(cfg.sel.options).map(function(opt, idx) {
+      const active = idx === cfg.sel.selectedIndex;
+      return '<div class="cselect-opt ' + (active ? 'selected' : '') + '" onclick="selectTopbarOption(\'' + cfg.sel.id + '\',' + idx + ')">' + opt.textContent + '</div>';
+    }).join('');
+  });
+}
+
 
 
 initApp();
