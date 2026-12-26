@@ -923,3 +923,46 @@ select option {
     font-size: 9px;
   }
 }
+/* Кнопки выбора исхода сделки (Прибыль / Убыток / Б/у) */
+.outcome-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.out-pill {
+  background: #0b0d14;
+  border: 1px solid #222638;
+  color: var(--text-muted);
+  border-radius: 10px;
+  padding: 9px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.out-pill:hover {
+  border-color: #3a415c;
+  color: #fff;
+}
+
+.out-pill.active.win {
+  background: var(--green-bg);
+  border-color: var(--green);
+  color: #34d399;
+}
+
+.out-pill.active.loss {
+  background: var(--red-bg);
+  border-color: var(--red);
+  color: #f87171;
+}
+
+.out-pill.active.be {
+  background: var(--blue-bg);
+  border-color: #60a5fa;
+  color: #93c5fd;
+}

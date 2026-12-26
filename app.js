@@ -1644,5 +1644,210 @@ handleLogout = async function() {
   if (sb) await sb.auth.signOut();
   window.location.href = './login.html';
 };
+// --- Расчёт процентов в форме создания и редактирования сделки ---
+var currentFormOutcome = 'Win';
+
+function getAccountCapitalByName(accName) {
+  const props = getPropAccounts();
+  if (accName && accName !== 'ALL') {
+    const found = props.find(a => a.name.toLowerCase() === accName.trim().toLowerCase());
+    if (found && found.size > 0) return Number(found.size);
+  }
+  return getBaseCapital();
+}
+
+function setTradeOutcome(outcome, btnEl) {
+  currentFormOutcome = outcome;
+  document.querySelectorAll('.out-pill').forEach(b => b.classList.remove('active', 'win', 'loss', 'be'));
+  if (btnEl) {
+    btnEl.classList.add('active', outcome.toLowerCase());
+  }
+  recalcTradeForm('outcome');
+}
+
+function recalcTradeForm(source) {
+  const cap = getAccountCapitalByName(document.getElementById('fAccount')?.value);
+  const riskPctEl = document.getElementById('fRiskPct');
+  const riskUsdEl = document.getElementById('fRisk');
+  const rrEl = document.getElementById('fRr');
+  const retPctEl = document.getElementById('fRetPct');
+  const retUsdEl = document.getElementById('fRet');
+
+  let riskPct = parseFloat(riskPctEl.value);
+  let riskUsd = parseFloat(riskUsdEl.value);
+  let rr = parseFloat(rrEl.value);
+  let retPct = parseFloat(retPctEl.value);
+  let retUsd = parseFloat(retUsdEl.value);
+
+  if (source === 'riskPct' && !isNaN(riskPct)) {
+    riskUsd = +(cap * (riskPct / 100)).toFixed(2);
+    riskUsdEl.value = riskUsd;
+  } else if (source === 'riskUsd' && !isNaN(riskUsd)) {
+    riskPct = +((riskUsd / cap) * 100).toFixed(2);
+    riskPctEl.value = riskPct;
+  }
+
+  if (source === 'retPct' && !isNaN(retPct)) {
+    retUsd = +(cap * (retPct / 100)).toFixed(2);
+    retUsdEl.value = retUsd;
+    if (!isNaN(riskPct) && riskPct > 0) {
+      rrEl.value = +(Math.abs(retPct) / riskPct).toFixed(2);
+    }
+    return;
+  }
+
+  if (source === 'retUsd' && !isNaN(retUsd)) {
+    retPct = +((retUsd / cap) * 100).toFixed(2);
+    retPctEl.value = retPct;
+    if (!isNaN(riskUsd) && riskUsd > 0) {
+      rrEl.value = +(Math.abs(retUsd) / riskUsd).toFixed(2);
+    }
+    return;
+  }
+
+  if (!isNaN(riskPct) && riskPct > 0) {
+    if (currentFormOutcome === 'BE') {
+      retPct = 0;
+    } else if (currentFormOutcome === 'Loss') {
+      retPct = -Math.abs(riskPct);
+    } else if (!isNaN(rr)) {
+      retPct = +(riskPct * rr).toFixed(2);
+    }
+    if (!isNaN(retPct)) {
+      retPctEl.value = retPct;
+      retUsdEl.value = +(cap * (retPct / 100)).toFixed(2);
+    }
+  }
+}
+
+function recalcEditForm(source) {
+  const cap = getAccountCapitalByName(document.getElementById('edAccount')?.value);
+  const riskPctEl = document.getElementById('edRiskPct');
+  const riskUsdEl = document.getElementById('edRisk');
+  const rrEl = document.getElementById('edRr');
+  const retPctEl = document.getElementById('edRetPct');
+  const retUsdEl = document.getElementById('edRet');
+
+  let riskPct = parseFloat(riskPctEl.value);
+  let riskUsd = parseFloat(riskUsdEl.value);
+  let rr = parseFloat(rrEl.value);
+  let retPct = parseFloat(retPctEl.value);
+  let retUsd = parseFloat(retUsdEl.value);
+
+  if (source === 'riskPct' && !isNaN(riskPct)) {
+    riskUsd = +(cap * (riskPct / 100)).toFixed(2);
+    riskUsdEl.value = riskUsd;
+  } else if (source === 'riskUsd' && !isNaN(riskUsd)) {
+    riskPct = +((riskUsd / cap) * 100).toFixed(2);
+    riskPctEl.value = riskPct;
+  }
+
+  if (source === 'retPct' && !isNaN(retPct)) {
+    retUsdEl.value = +(cap * (retPct / 100)).toFixed(2);
+    return;
+  }
+
+  if (source === 'retUsd' && !isNaN(retUsd)) {
+    retPctEl.value = +((retUsd / cap) * 100).toFixed(2);
+    return;
+  }
+
+  if (!isNaN(riskPct) && riskPct > 0 && !isNaN(rr)) {
+    const sign = (!isNaN(retUsd) && retUsd < 0) || (!isNaN(retPct) && retPct < 0) ? -1 : 1;
+    const calcPct = +(sign * riskPct * Math.abs(rr)).toFixed(2);
+    retPctEl.value = calcPct;
+    retUsdEl.value = +(cap * (calcPct / 100)).toFixed(2);
+  }
+}
+
+// Подставляем % при открытии карточки редактирования сделки
+const _prevOpenTradeDrawer = openTradeDrawer;
+openTradeDrawer = function(id) {
+  _prevOpenTradeDrawer(id);
+  const trade = rawTrades.find(t => String(t.id) === String(id));
+  if (!trade) return;
+  const cap = getAccountCapitalByName(trade.account);
+  const ret = Number(trade.ret || 0);
+  const risk = Number(trade.risk || 0);
+
+  const edRetPct = document.getElementById('edRetPct');
+  const edRiskPct = document.getElementById('edRiskPct');
+  if (edRetPct) edRetPct.value = cap > 0 ? +((ret / cap) * 100).toFixed(2) : '';
+  if (edRiskPct) edRiskPct.value = (cap > 0 && risk > 0) ? +((risk / cap) * 100).toFixed(2) : '';
+
+  const badge = document.getElementById('dwOutcomeBadge');
+  if (badge) badge.textContent = (ret >= 0 ? 'WIN ' : 'LOSS ') + fmtExact(ret, true);
+};
+
+// Умный импорт со старого дневника (распознаёт % и RR из полей и заметок)
+normalizeImportedTrade = function(row) {
+  const getVal = (keys) => {
+    for (const k of keys) {
+      for (const rk of Object.keys(row)) {
+        if (rk.toLowerCase().trim() === k.toLowerCase()) {
+          const v = row[rk];
+          if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim();
+        }
+      }
+    }
+    return '';
+  };
+
+  let rawDate = getVal(['date', 'дата', 'open_date', 'close_date', 'time', 'created_at']);
+  if (rawDate.includes('T')) rawDate = rawDate.split('T')[0];
+  if (/^\d{2}\.\d{2}\.\d{4}/.test(rawDate)) {
+    const p = rawDate.slice(0, 10).split('.');
+    rawDate = p[2] + '-' + p[1] + '-' + p[0];
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) rawDate = new Date().toISOString().slice(0, 10);
+
+  const pair = (getVal(['pair', 'symbol', 'ticker', 'asset', 'инструмент', 'пара']) || 'UNKNOWN').toUpperCase();
+  const dirRaw = getVal(['dir', 'direction', 'side', 'type', 'направление']).toLowerCase();
+  const dir = (dirRaw.includes('short') || dirRaw.includes('sell') || dirRaw.includes('шорт')) ? 'Short' : 'Long';
+  const note = getVal(['note', 'notes', 'comment', 'заметка', 'комментарий']) || '';
+  const account = getVal(['account', 'счет', 'счёт']) || 'Main';
+  const cap = getAccountCapitalByName(account);
+
+  // Достаём RR и Риск % из колонок или текста заметки (как на скриншоте "RR: 2", "Ризик, %: 1.0%")
+  let rr = parseFloat(getVal(['rr', 'r:r', 'r_r', 'r']).replace(/[^\d.-]/g, ''));
+  if (isNaN(rr)) {
+    const mRr = note.match(/RR\s*:\s*([0-9.,-]+)/i);
+    if (mRr) rr = parseFloat(mRr[1].replace(',', '.'));
+  }
+
+  let riskPct = parseFloat(getVal(['risk_pct', 'risk%', 'риск%']).replace(/[^\d.-]/g, ''));
+  if (isNaN(riskPct)) {
+    const mRisk = note.match(/Ри[зс]ик[^:]*:\s*([0-9.,]+)/i);
+    if (mRisk) riskPct = parseFloat(mRisk[1].replace(',', '.'));
+  }
+
+  const rawRetField = getVal(['ret', 'pnl', 'net_pnl', 'profit', 'result', 'профит', 'прибыль', 'результат']);
+  const isPercentValue = rawRetField.includes('%') || (!isNaN(riskPct) && !isNaN(rr) && Math.abs(parseFloat(rawRetField)) <= 25);
+  const parsedNum = parseFloat(rawRetField.replace(/[^\d.-]/g, '')) || 0;
+
+  let retUsd = parsedNum;
+  if (isPercentValue && parsedNum !== 0) {
+    retUsd = +(cap * (parsedNum / 100)).toFixed(2);
+  }
+
+  const riskUsdRaw = parseFloat(getVal(['risk', 'риск']).replace(/[^\d.-]/g, ''));
+  const riskUsd = !isNaN(riskUsdRaw) ? riskUsdRaw : (!isNaN(riskPct) ? +(cap * (riskPct / 100)).toFixed(2) : null);
+
+  return {
+    date: rawDate,
+    pair: pair,
+    dir: dir,
+    ret: retUsd,
+    outcome: retUsd > 0 ? 'Win' : (retUsd < 0 ? 'Loss' : 'BE'),
+    risk: riskUsd,
+    rr: !isNaN(rr) ? rr : null,
+    session: getVal(['session', 'сессия']) || 'New York',
+    setup: getVal(['setup', 'strategy', 'model', 'сетап', 'стратегия']) || '',
+    account: account,
+    note: note,
+    photos: []
+  };
+};
+
 
 initApp();

@@ -558,7 +558,13 @@
         <h3>Add New Trade</h3>
         <button class="btn-del close-x" onclick="closeTradeModal()">✕</button>
       </div>
-      <form id="tradeForm" onsubmit="saveTrade(event)">
+            <form id="tradeForm" onsubmit="saveTrade(event)">
+        <div class="outcome-pills">
+          <button type="button" class="out-pill active win" data-out="Win" onclick="setTradeOutcome('Win', this)">↗ Прибыль</button>
+          <button type="button" class="out-pill" data-out="Loss" onclick="setTradeOutcome('Loss', this)">↘ Убыток</button>
+          <button type="button" class="out-pill" data-out="BE" onclick="setTradeOutcome('BE', this)">⊖ Б/у</button>
+        </div>
+
         <div class="form-grid">
           <div class="form-group">
             <label>Date *</label>
@@ -566,7 +572,7 @@
           </div>
           <div class="form-group">
             <label>Pair / Ticker *</label>
-            <input type="text" id="fPair" placeholder="BTCUSDT / EURUSD" required />
+            <input type="text" id="fPair" placeholder="XAUUSD / BTCUSDT" required />
           </div>
           <div class="form-group">
             <label>Direction</label>
@@ -576,16 +582,28 @@
             </select>
           </div>
           <div class="form-group">
-            <label>Net P&L ($) *</label>
-            <input type="number" step="any" id="fRet" placeholder="e.g. 450 or -150" required />
+            <label>Account</label>
+            <input type="text" id="fAccount" value="Main" oninput="recalcTradeForm('rr')" />
+          </div>
+          <div class="form-group">
+            <label>Риск (% от депозита)</label>
+            <input type="number" step="any" id="fRiskPct" placeholder="1.0" oninput="recalcTradeForm('riskPct')" />
           </div>
           <div class="form-group">
             <label>Risk ($)</label>
-            <input type="number" step="any" id="fRisk" placeholder="100" />
+            <input type="number" step="any" id="fRisk" placeholder="100" oninput="recalcTradeForm('riskUsd')" />
           </div>
           <div class="form-group">
-            <label>R:R</label>
-            <input type="number" step="any" id="fRr" placeholder="2.5" />
+            <label>R:R (1 : X)</label>
+            <input type="number" step="any" id="fRr" placeholder="2.0" oninput="recalcTradeForm('rr')" />
+          </div>
+          <div class="form-group">
+            <label>Результат (%)</label>
+            <input type="number" step="any" id="fRetPct" placeholder="+2.00" oninput="recalcTradeForm('retPct')" />
+          </div>
+          <div class="form-group">
+            <label>Net P&L ($) *</label>
+            <input type="number" step="any" id="fRet" placeholder="200 или -100" required oninput="recalcTradeForm('retUsd')" />
           </div>
           <div class="form-group">
             <label>Session</label>
@@ -601,10 +619,6 @@
             <input type="text" id="fSetup" placeholder="BOS + FVG" />
           </div>
           <div class="form-group">
-            <label>Account</label>
-            <input type="text" id="fAccount" value="Main" />
-          </div>
-          <div class="form-group">
             <label>Screenshot (optional)</label>
             <input type="file" id="fPhoto" accept="image/*" />
           </div>
@@ -618,54 +632,7 @@
           <button type="submit" class="btn-add-trade btn-inline">Save Trade</button>
         </div>
       </form>
-    </div>
-  </div>
 
-  <!-- MODAL: ДОБАВИТЬ / ИЗМЕНИТЬ ПРОП-СЧЁТ -->
-  <div class="overlay" id="propModal">
-    <div class="modal" style="max-width:440px;">
-      <div class="modal-head">
-        <h3 id="propModalTitle">Новый проп-счёт</h3>
-        <button class="btn-del close-x" onclick="closePropModal()">✕</button>
-      </div>
-      <form id="propForm" onsubmit="savePropAccount(event)">
-        <input type="hidden" id="pEditId" />
-        <div class="form-grid">
-          <div class="form-group full">
-            <label>Название счёта (как в сделках) *</label>
-            <input type="text" id="pName" placeholder="Например: Funded 100K" required />
-          </div>
-          <div class="form-group">
-            <label>Стартовый баланс ($) *</label>
-            <input type="number" step="any" id="pSize" value="100000" required />
-          </div>
-          <div class="form-group">
-            <label>Тип / Этап</label>
-            <select id="pPhase">
-              <option value="Phase 1">Phase 1</option>
-              <option value="Phase 2">Phase 2</option>
-              <option value="Funded">Funded</option>
-              <option value="Personal">Личный счёт</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Цель прибыли (%)</label>
-            <input type="number" step="any" id="pTargetPct" value="8" />
-          </div>
-          <div class="form-group">
-            <label>Макс. общая просадка (%)</label>
-            <input type="number" step="any" id="pMaxDdPct" value="10" />
-          </div>
-          <div class="form-group full">
-            <label>Макс. дневная просадка (%)</label>
-            <input type="number" step="any" id="pDailyDdPct" value="5" />
-          </div>
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="pill-btn" onclick="closePropModal()">Отмена</button>
-          <button type="submit" class="btn-add-trade btn-inline">Сохранить счёт</button>
-        </div>
-      </form>
     </div>
   </div>
 
@@ -711,14 +678,23 @@
             <label>Net P&L ($) *</label>
             <input type="number" step="any" id="edRet" required />
           </div>
+                    <div class="form-group">
+            <label>Риск (%)</label>
+            <input type="number" step="any" id="edRiskPct" oninput="recalcEditForm('riskPct')" />
+          </div>
           <div class="form-group">
             <label>Риск ($)</label>
-            <input type="number" step="any" id="edRisk" />
+            <input type="number" step="any" id="edRisk" oninput="recalcEditForm('riskUsd')" />
           </div>
           <div class="form-group">
             <label>R:R</label>
-            <input type="number" step="any" id="edRr" />
+            <input type="number" step="any" id="edRr" oninput="recalcEditForm('rr')" />
           </div>
+          <div class="form-group">
+            <label>Результат (%)</label>
+            <input type="number" step="any" id="edRetPct" oninput="recalcEditForm('retPct')" />
+          </div>
+
           <div class="form-group">
             <label>Сессия</label>
             <select id="edSession">
