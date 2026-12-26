@@ -1848,6 +1848,41 @@ normalizeImportedTrade = function(row) {
     photos: []
   };
 };
+// --- Мобильная шапка с кнопкой профиля и доступа ко всем разделам ---
+(function setupMobileHeader() {
+  const topbar = document.querySelector('.topbar');
+  const heading = document.getElementById('pageHeading');
+  if (!topbar || !heading || document.getElementById('mobProfileBtn')) return;
+
+  const headRow = document.createElement('div');
+  headRow.className = 'topbar-head-row';
+  topbar.insertBefore(headRow, heading);
+  headRow.appendChild(heading);
+
+  const profBtn = document.createElement('button');
+  profBtn.type = 'button';
+  profBtn.id = 'mobProfileBtn';
+  profBtn.className = 'mobile-profile-btn';
+  profBtn.textContent = getInitials(getProfileData().fullName);
+  profBtn.title = 'Профиль, настройки и разделы';
+  profBtn.onclick = function(e) { toggleProfileMenu(e); };
+  headRow.appendChild(profBtn);
+
+  // Добавляем в меню профиля быстрые ссылки на План дня, Правила и Заметки для телефона
+  const menuList = document.querySelector('.pp-menu-list');
+  if (menuList && !document.getElementById('ppMobSections')) {
+    const extra = document.createElement('div');
+    extra.id = 'ppMobSections';
+    extra.style.borderBottom = '1px solid #1a2030';
+    extra.style.paddingBottom = '6px';
+    extra.style.marginBottom = '4px';
+    extra.innerHTML =
+      '<button type="button" class="pp-menu-item" onclick="closeProfileMenu(); switchTab(\'dayplan\')"><span>План дня</span></button>' +
+      '<button type="button" class="pp-menu-item" onclick="closeProfileMenu(); switchTab(\'rules\')"><span>Правила</span></button>' +
+      '<button type="button" class="pp-menu-item" onclick="closeProfileMenu(); switchTab(\'notebook\')"><span>Заметки</span></button>';
+    menuList.insertBefore(extra, menuList.firstChild);
+  }
+})();
 
 
 initApp();
