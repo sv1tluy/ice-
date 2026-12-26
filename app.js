@@ -1206,7 +1206,6 @@ switchDrawerTab = function(tabName, btnEl) {
     : document.getElementById('dw-pane-' + tabName);
   if (target) target.classList.add('active');
 };
-// --- Автосоздание и открытие карточки редактирования старой сделки ---
 function ensureEditTradeModalExists() {
   if (document.getElementById('editTradeForm')) return;
 
@@ -1229,9 +1228,8 @@ function ensureEditTradeModalExists() {
       '</div>' +
       '<div style="padding:10px 14px 0;background:#0b0d13;">' +
         '<div class="drawer-tabs">' +
-          '<button type="button" class="dw-tab active" onclick="switchDrawerTab(\'edit\', this)">Детали</button>' +
+          '<button type="button" class="dw-tab active" onclick="switchDrawerTab(\'edit\', this)">Детали сделки</button>' +
           '<button type="button" class="dw-tab" onclick="switchDrawerTab(\'shots\', this)">Скриншоты (<span id="dwShotsCount">0</span>)</button>' +
-          '<button type="button" class="dw-tab" onclick="switchDrawerTab(\'history\', this)">По паре</button>' +
         '</div>' +
       '</div>' +
       '<form id="editTradeForm" class="dw-pane active ts-body" onsubmit="updateTrade(event)">' +
@@ -1280,21 +1278,23 @@ function ensureEditTradeModalExists() {
       '</form>' +
       '<div id="dw-pane-shots" class="dw-pane ts-body">' +
         '<div class="ts-card">' +
-          '<label class="ts-shot-slot" style="height:68px;">' +
+          '<div class="ts-sec-title">Графики и скриншоты</div>' +
+          '<label class="shot-dropzone">' +
             '<input type="file" id="edAddPhoto" accept="image/*" style="display:none;" onchange="uploadPhotoToTrade(event)" />' +
-            '<span>+ Загрузить скриншот к сделке</span>' +
+            '<div class="shot-drop-icon">' +
+              '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>' +
+            '</div>' +
+            '<div class="shot-drop-title">Добавить скриншот графика</div>' +
+            '<div class="sub-hint">PNG, JPG или WebP · Нажмите для выбора</div>' +
           '</label>' +
-          '<div id="dwShotsList" class="dw-shots-list" style="margin-top:12px;"></div>' +
+          '<div id="dwShotsList" class="dw-shots-list" style="margin-top:14px;"></div>' +
         '</div>' +
-      '</div>' +
-      '<div id="dw-pane-history" class="dw-pane ts-body">' +
-        '<div class="dw-pair-stats" id="dwPairStats"></div>' +
-        '<div id="dwPairHistoryList" class="notes-list"></div>' +
       '</div>' +
     '</div>';
 
   document.body.appendChild(wrap);
 }
+
 
 openTradeDrawer = function(id) {
   ensureEditTradeModalExists();

@@ -2371,3 +2371,46 @@ select, select option {
 #tradeDrawerBackdrop .dw-pane.ts-body.active {
   display: block !important;
 }
+/* Красивая зона загрузки скриншотов во вкладке Скриншоты */
+.shot-dropzone {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 22px 16px !important;
+  border-radius: 14px !important;
+  background: linear-gradient(180deg, rgba(108, 92, 231, 0.08) 0%, rgba(13, 16, 24, 0.9) 100%) !important;
+  border: 1.5px dashed rgba(129, 140, 248, 0.45) !important;
+  cursor: pointer !important;
+  text-align: center !important;
+  transition: all 0.18s ease !important;
+}
+
+.shot-dropzone:hover {
+  border-color: var(--purple) !important;
+  background: rgba(108, 92, 231, 0.15) !important;
+}
+
+.shot-drop-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(108, 92, 231, 0.18);
+  color: #a29bfe;
+  display: grid;
+  place-items: center;
+  margin-bottom: 2px;
+}
+
+.shot-drop-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.dw-shot-item {
+  border-radius: 12px !important;
+  border: 1px solid #252b40 !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+}
