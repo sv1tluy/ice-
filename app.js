@@ -2103,6 +2103,72 @@ renderTables = function(trades) {
 
   updateBulkDeleteBar();
 };
+// =========================================================
+// ГАРАНТИРОВАННОЕ ОТОБРАЖЕНИЕ ПРОЦЕНТОВ И СУММ ПО ВСЕМ СДЕЛКАМ
+// =========================================================
+getTradePct = function(t) {
+  if (!t) return 0;
+  // 1. Ищем явный тег [PCT:...] в заметке
+  const m = (t.note || '').match(/\[PCT:([+-]?\d+(?:[.,]\d+)?)\]/);
+  if (m) return parseFloat(m[1].replace(',', '.'));
+
+  // 2. Если есть отдельное поле ret_pct
+  if (t.ret_pct !== undefined && t.ret_pct !== null && t.ret_pct !== '') {
+    return parseFloat(String(t.ret_pct).replace(',', '.')) || 0;
+  }
+
+  // 3. Если ret === 0, но в сделке есть risk (%) и rr / outcome — восстанавливаем % автоматически
+  const rawRet = Number(t.ret || 0);
+  if (rawRet === 0) {
+    const risk = parseFloat(String(t.risk || '').replace(',', '.'));
+    const rr = parseFloat(String(t.rr || '').replace(',', '.'));
+    const out = (t.outcome || '').toLowerCase();
+    if (out === 'loss' || out === 'убыток') {
+      return !isNaN(risk) && risk > 0 ? -Math.abs(risk) : 0;
+    }
+    if ((out === 'win' || out === 'прибыль') && !isNaN(risk) && !isNaN(rr)) {
+      return +(risk * Math.abs(rr)).toFixed(2);
+    }
+    return 0;
+  }
+
+  // 4. Если ret не 0 (старые импортированные сделки, где процент лежал прямо в ret)
+  return rawRet;
+};
+
+// Переопределяем финальный renderAll, чтобы он всегда подставлял правильное значение (ret или %)
+renderAll = function() {
+  const mapped = getFilteredTrades().map(function(t) {
+    const val = (displayMode === 'PCT') ? getTradePct(t) : Number(t.ret || 0);
+    return { ...t, ret: val };
+  });
+
+  renderDashboardGrid(mapped);
+  renderTables(mapped);
+  renderSessionPerformance(mapped);
+  renderPropAccounts();
+  initDayPlan();
+  renderRules();
+  initCustomSelects();
+};
+
+// При первом открытии автоматически включаем режим "%", если в базе только процентные сделки
+(function autoSwitchToPctIfNeeded() {
+  const _origLoadTrades = loadTrades;
+  loadTrades = async function() {
+    await _origLoadTrades();
+    if (rawTrades.length > 0) {
+      const hasUsd = rawTrades.some(t => Math.abs(Number(t.ret || 0)) >= 25);
+      const hasPct = rawTrades.some(t => getTradePct(t) !== 0);
+      if (!hasUsd && hasPct && displayMode !== 'PCT') {
+        displayMode = 'PCT';
+        localStorage.setItem('ice_display_mode', 'PCT');
+        updateDisplayModeBtn();
+        renderAll();
+      }
+    }
+  };
+})();
 
 
 
