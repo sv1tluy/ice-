@@ -1873,3 +1873,9 @@ select option {
     font-size: 13px !important;
   }
 }
+  @media (max-width: 820px) {
+  #tradeDrawerBackdrop.overlay {
+    padding: 0 !important;
+    align-items: flex-end !important;
+  }
+}
