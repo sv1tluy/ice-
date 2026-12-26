@@ -1858,6 +1858,100 @@ renderAll = function() {
   renderRules();
   initCustomSelects();
 };
+// =========================================================
+// АВТОРАСЧЁТ ПРИБЫЛИ В % ПО ФОРМУЛЕ NOTION (РИСК % * RR)
+// =========================================================
+function calcNotionPercent(prefix, source) {
+  const riskEl = document.getElementById(prefix + 'RiskPct');
+  const rrEl = document.getElementById(prefix + 'Rr');
+  const retPctEl = document.getElementById(prefix + 'RetPct');
+  if (!riskEl || !rrEl || !retPctEl) return;
+
+  const risk = parseFloat(String(riskEl.value).replace(',', '.'));
+  const rr = parseFloat(String(rrEl.value).replace(',', '.'));
+  const outcome = (prefix === 'f') ? currentFormOutcome : currentEditOutcome;
+
+  // Если пользователь вручную вбил сам процент результата — обновляем только карточку сверху
+  if (source === 'retPct') {
+    prefix === 'f' ? updateTradeHeroCard() : updateEditHeroCard();
+    return;
+  }
+
+  // Если пользователь вручную вбил доллары — тоже не трогаем проценты
+  if (source === 'retUsd') {
+    prefix === 'f' ? updateTradeHeroCard() : updateEditHeroCard();
+    return;
+  }
+
+  // Формула Notion:
+  // 1) Прибыль: Риск(%) * RR
+  // 2) Убыток: -Риск(%)
+  // 3) Б/у: 0
+  if (!isNaN(risk) && risk > 0) {
+    let resultPct = 0;
+    if (outcome === 'BE') {
+      resultPct = 0;
+    } else if (outcome === 'Loss') {
+      resultPct = -Math.abs(risk);
+    } else {
+      if (!isNaN(rr)) {
+        resultPct = +(risk * Math.abs(rr)).toFixed(2);
+      } else {
+        prefix === 'f' ? updateTradeHeroCard() : updateEditHeroCard();
+        return;
+      }
+    }
+    retPctEl.value = resultPct;
+  }
+
+  prefix === 'f' ? updateTradeHeroCard() : updateEditHeroCard();
+}
+
+recalcTradeForm = function(source) { calcNotionPercent('f', source); };
+recalcEditForm = function(source) { calcNotionPercent('ed', source); };
+
+setTradeOutcome = function(outcome, btnEl) {
+  currentFormOutcome = outcome;
+  document.querySelectorAll('#tradeModal .out-pill').forEach(b => b.classList.remove('active', 'win', 'loss', 'be'));
+  if (btnEl) btnEl.classList.add('active', outcome.toLowerCase());
+  calcNotionPercent('f', 'outcome');
+};
+
+setEditOutcome = function(outcome) {
+  currentEditOutcome = outcome;
+  document.querySelectorAll('#tradeDrawerBackdrop .ed-out-pill').forEach(b => b.classList.remove('active', 'win', 'loss', 'be'));
+  document.querySelector('#tradeDrawerBackdrop .ed-out-pill[data-out="' + outcome + '"]')?.classList.add('active', outcome.toLowerCase());
+  calcNotionPercent('ed', 'outcome');
+};
+
+// Вешаем мгновенный пересчёт при каждом нажатии клавиши в полях Риск (%) и R:R
+['f', 'ed'].forEach(function(p) {
+  ['RiskPct', 'Rr'].forEach(function(field) {
+    const el = document.getElementById(p + field);
+    if (el) {
+      el.addEventListener('input', function() { calcNotionPercent(p, field.toLowerCase()); });
+      el.addEventListener('keyup', function() { calcNotionPercent(p, field.toLowerCase()); });
+    }
+  });
+});
+
+// Также подключаем слушатели при каждом открытии карточки старой сделки
+const _notionOpenDrawer = openTradeDrawer;
+openTradeDrawer = function(id) {
+  _notionOpenDrawer(id);
+  const trade = rawTrades.find(t => String(t.id) === String(id));
+  if (trade) {
+    const pct = getTradePct(trade);
+    currentEditOutcome = pct > 0 ? 'Win' : (pct < 0 ? 'Loss' : (Number(trade.ret) > 0 ? 'Win' : (Number(trade.ret) < 0 ? 'Loss' : 'BE')));
+  }
+  ['RiskPct', 'Rr'].forEach(function(field) {
+    const el = document.getElementById('ed' + field);
+    if (el && !el.dataset.notionBound) {
+      el.dataset.notionBound = '1';
+      el.addEventListener('input', function() { calcNotionPercent('ed', field.toLowerCase()); });
+    }
+  });
+};
 
 
 
