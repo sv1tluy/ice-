@@ -823,3 +823,103 @@ select option {
     cursor: pointer;
   }
 }
+/* Улучшенная адаптация для всех моделей телефонов (от 320px до 480px) и safe-area */
+@media (max-width: 820px) {
+  body {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-nav {
+    height: calc(60px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .dash-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .span-2, .span-3 {
+    grid-column: span 1;
+  }
+
+  .span-4, .span-6, .span-8, .span-12 {
+    grid-column: span 2;
+  }
+
+  /* Ручной выбор ширины плитки на телефоне (1 или 2 колонки) */
+  .dash-widget.m-span-1 { grid-column: span 1 !important; }
+  .dash-widget.m-span-2 { grid-column: span 2 !important; }
+
+  .kpi-card {
+    padding: 2px 0;
+    min-height: 74px;
+    gap: 6px;
+  }
+
+  .kpi-value {
+    font-size: 16px;
+  }
+
+  .winloss-bar-wrap {
+    width: 72px;
+  }
+
+  .streak-wrap {
+    gap: 5px;
+  }
+
+  .streak-badge {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+  }
+
+  .cal-wd {
+    font-size: 10px;
+    padding: 4px 0;
+  }
+
+  .cal-days, .cal-weekdays {
+    gap: 4px;
+  }
+
+  .cal-cell {
+    height: 52px;
+    padding: 3px 4px;
+  }
+
+  .cal-day-num {
+    font-size: 9.5px;
+  }
+
+  .cal-pnl {
+    font-size: 10px;
+  }
+
+  .ff-stats-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .modal {
+    padding: 18px 16px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+}
+
+/* Для совсем узких экранов (iPhone SE / 320-360px) */
+@media (max-width: 375px) {
+  .topbar {
+    padding: 8px 10px;
+  }
+  .content {
+    padding: 10px 10px 20px;
+  }
+  .kpi-value {
+    font-size: 14.5px;
+  }
+  .mnav-btn span {
+    font-size: 9px;
+  }
+}

@@ -1382,5 +1382,267 @@ function exportTradesBackup() {
   a.click();
   URL.revokeObjectURL(url);
 }
+// --- 1. Режим отображения ($ или %) ---
+var displayMode = localStorage.getItem('ice_display_mode') || 'USD';
+
+function getBaseCapital() {
+  const accVal = document.getElementById('filterAccount')?.value;
+  const props = getPropAccounts();
+  if (accVal && accVal !== 'ALL') {
+    const found = props.find(a => a.name === accVal);
+    if (found && found.size > 0) return Number(found.size);
+  }
+  if (props.length > 0) {
+    const sum = props.reduce((s, a) => s + Number(a.size || 0), 0);
+    if (sum > 0) return sum;
+  }
+  return 10000;
+}
+
+function fmtVal(n, withPlus) {
+  const num = Number(n || 0);
+  const sign = num < 0 ? '-' : (withPlus && num > 0 ? '+' : '');
+  const abs = Math.abs(num);
+  if (displayMode === 'PCT') {
+    const pct = (abs / getBaseCapital()) * 100;
+    return sign + pct.toFixed(2) + '%';
+  }
+  const cur = String.fromCharCode(36);
+  if (abs >= 1000) return sign + cur + (abs / 1000).toFixed(2) + 'K';
+  return sign + cur + abs.toFixed(2);
+}
+
+function fmtExact(n, withPlus) {
+  const num = Number(n || 0);
+  const sign = num < 0 ? '-' : (withPlus && num > 0 ? '+' : '');
+  const abs = Math.abs(num);
+  if (displayMode === 'PCT') {
+    const pct = (abs / getBaseCapital()) * 100;
+    return sign + pct.toFixed(2) + '%';
+  }
+  const cur = String.fromCharCode(36);
+  return sign + cur + abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function toggleDisplayMode() {
+  displayMode = displayMode === 'USD' ? 'PCT' : 'USD';
+  localStorage.setItem('ice_display_mode', displayMode);
+  updateDisplayModeBtn();
+  renderAll();
+}
+
+function updateDisplayModeBtn() {
+  const btn = document.getElementById('btnDisplayMode');
+  if (!btn) return;
+  btn.textContent = displayMode === 'PCT' ? 'Режим: %' : 'Режим: $';
+  btn.classList.toggle('active-demo', displayMode === 'PCT');
+}
+
+// Переопределяем fmtMoney и таблицы, чтобы поддерживали % и $
+fmtMoney = function(n) {
+  return fmtVal(n, false);
+};
+
+// --- 2. Исправленный динамический Zella Score ---
+const _baseRenderKPIs = renderKPIs;
+renderKPIs = function(trades) {
+  _baseRenderKPIs(trades);
+
+  const totalPnl = trades.reduce((s, t) => s + Number(t.ret || 0), 0);
+  const wins = trades.filter(t => Number(t.ret) > 0);
+  const losses = trades.filter(t => Number(t.ret) < 0);
+
+  const pnlEl = document.getElementById('kpiNetPnl');
+  if (pnlEl) {
+    pnlEl.textContent = fmtExact(totalPnl, false);
+    pnlEl.className = 'kpi-value ' + (totalPnl >= 0 ? 'pos' : 'neg');
+  }
+
+  const grossProfit = wins.reduce((s, t) => s + Number(t.ret), 0);
+  const grossLoss = Math.abs(losses.reduce((s, t) => s + Number(t.ret), 0));
+  const avgWin = wins.length ? grossProfit / wins.length : 0;
+  const avgLoss = losses.length ? grossLoss / losses.length : 0;
+  const avgRatio = avgLoss > 0 ? (avgWin / avgLoss) : (avgWin > 0 ? 3.5 : 0);
+  const pf = grossLoss > 0 ? (grossProfit / grossLoss) : (grossProfit > 0 ? 3.5 : 0);
+  const winRate = trades.length ? (wins.length / trades.length) * 100 : 0;
+
+  const avgWEl = document.getElementById('kpiAvgWin');
+  const avgLEl = document.getElementById('kpiAvgLoss');
+  if (avgWEl) avgWEl.textContent = fmtVal(avgWin, false);
+  if (avgLEl) avgLEl.textContent = '-' + fmtVal(avgLoss, false);
+
+  const byDay = {};
+  trades.forEach(t => { byDay[t.date] = (byDay[t.date] || 0) + Number(t.ret); });
+  const days = Object.keys(byDay).sort();
+
+  let peak = 0, run = 0, maxDd = 0;
+  days.forEach(d => {
+    run += byDay[d];
+    if (run > peak) peak = run;
+    if (peak - run > maxDd) maxDd = peak - run;
+  });
+
+  // Реалистичная шкала 0..100 по 5 метрикам
+  const sWin = Math.min(100, Math.max(0, (winRate / 75) * 100));
+  const sPf = Math.min(100, Math.max(0, (Math.min(pf, 3.5) / 3.5) * 100));
+  const sAvg = Math.min(100, Math.max(0, (Math.min(avgRatio, 3.0) / 3.0) * 100));
+  const recRatio = maxDd > 0 ? Math.max(0, totalPnl / maxDd) : (totalPnl > 0 ? 2.5 : 0);
+  const sRec = Math.min(100, Math.max(0, (Math.min(recRatio, 3.0) / 3.0) * 100));
+  const greenDays = days.filter(d => byDay[d] > 0).length;
+  const sCons = days.length > 0 ? Math.min(100, (greenDays / days.length) * 100) : 0;
+
+  const zella = trades.length ? ((sWin + sPf + sAvg + sRec + sCons) / 5) : 0;
+  const zValEl = document.getElementById('zellaScoreVal');
+  if (zValEl) {
+    zValEl.textContent = zella.toFixed(2);
+    const marker = document.getElementById('zellaMarker');
+    if (marker) marker.style.left = Math.min(98, Math.max(0, zella)) + '%';
+  }
+  drawRadar([sWin, sPf, sAvg, sRec, sCons]);
+};
+
+// Пересчёт таблиц сделок в $ или %
+const _baseRenderRecentOnly = renderRecentOnly;
+renderRecentOnly = function(trades) {
+  const sorted = [...trades].reverse();
+  const recentBody = document.getElementById('recentTradesBody');
+  if (!recentBody) return;
+  recentBody.innerHTML = sorted.length === 0
+    ? '<tr><td colspan="7" style="color:var(--text-muted);text-align:center;">Нет сделок.</td></tr>'
+    : sorted.slice(0, 7).map(t => {
+        const ret = Number(t.ret);
+        return '<tr onclick="openTradeDrawer(\'' + t.id + '\')"><td>' + t.date + '</td><td><b>' + t.pair + '</b></td><td><span class="tag-dir ' + (t.dir === 'Short' ? 'tag-short' : 'tag-long') + '">' + (t.dir || 'Long') + '</span></td><td>' + (t.setup || '—') + '</td><td>' + (t.rr ? t.rr + 'R' : '—') + '</td><td class="' + (ret >= 0 ? 'c-green' : 'c-red') + '"><b>' + fmtExact(ret, true) + '</b></td><td><button class="btn-del" onclick="event.stopPropagation(); deleteTrade(\'' + t.id + '\')">✕</button></td></tr>';
+      }).join('');
+};
+
+const _baseRenderTables = renderTables;
+renderTables = function(trades) {
+  _baseRenderTables(trades);
+  const sorted = [...trades].reverse();
+  const allBody = document.getElementById('allTradesBody');
+  if (allBody) {
+    allBody.innerHTML = sorted.map(t => {
+      const ret = Number(t.ret);
+      return '<tr onclick="openTradeDrawer(\'' + t.id + '\')"><td>' + t.date + '</td><td><b>' + t.pair + '</b></td><td><span class="tag-dir ' + (t.dir === 'Short' ? 'tag-short' : 'tag-long') + '">' + (t.dir || 'Long') + '</span></td><td>' + (t.account || 'Main') + '</td><td>' + (t.session || '—') + '</td><td>' + (t.setup || '—') + '</td><td>' + (t.risk ? fmtVal(t.risk, false) : '—') + '</td><td>' + (t.rr ? t.rr + 'R' : '—') + '</td><td class="' + (ret >= 0 ? 'c-green' : 'c-red') + '"><b>' + fmtExact(ret, true) + '</b></td><td style="color:var(--text-muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (t.note || '—') + '</td><td><button class="btn-del" onclick="event.stopPropagation(); deleteTrade(\'' + t.id + '\')">✕</button></td></tr>';
+    }).join('');
+  }
+};
+
+// --- 3. Перемещение и изменение размера виджетов на телефоне и ПК ---
+function moveWidgetStep(id, dir) {
+  const layout = getDashLayout();
+  const idx = layout.findIndex(w => w.id === id);
+  const nextIdx = idx + dir;
+  if (idx === -1 || nextIdx < 0 || nextIdx >= layout.length) return;
+  const tmp = layout[idx];
+  layout[idx] = layout[nextIdx];
+  layout[nextIdx] = tmp;
+  saveDashLayout(layout);
+  renderAll();
+}
+
+function toggleMobileWidgetSpan(id) {
+  const layout = getDashLayout();
+  const item = layout.find(w => w.id === id);
+  if (!item) return;
+  if (window.innerWidth <= 820) {
+    item.mSpan = item.mSpan === 'm-span-1' ? 'm-span-2' : 'm-span-1';
+  } else {
+    item.span = SPAN_STEPS[(SPAN_STEPS.indexOf(item.span) + 1) % SPAN_STEPS.length];
+  }
+  saveDashLayout(layout);
+  renderAll();
+}
+
+renderDashboardGrid = function(trades) {
+  const grid = document.getElementById('dashGrid');
+  if (!grid) return;
+  grid.classList.toggle('editing', isEditDash);
+  const layout = getDashLayout();
+  const isMob = window.innerWidth <= 820;
+
+  grid.innerHTML = layout.map((item, idx) => {
+    const meta = WIDGET_CATALOG.find(c => c.id === item.id);
+    const label = meta ? meta.title : item.id;
+    const spanNum = item.span.replace('span-', '');
+    const mCls = item.mSpan ? ' ' + item.mSpan : '';
+    const sizeLabel = isMob ? (item.mSpan === 'm-span-1' ? '1/2' : '2/2') : (spanNum + '/12');
+    const dragAttrs = isEditDash ? 'draggable="true" ondragstart="handleDragStart(event, \'' + item.id + '\')" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, \'' + item.id + '\')"' : '';
+
+    return '<div class="card dash-widget ' + item.span + mCls + '" ' + dragAttrs + '>' +
+      '<div class="widget-toolbar">' +
+        '<span>' + label + '</span>' +
+        '<div class="wt-btns">' +
+          '<button type="button" class="wt-btn" onclick="moveWidgetStep(\'' + item.id + '\', -1)" ' + (idx === 0 ? 'disabled style="opacity:0.35"' : '') + '>↑</button>' +
+          '<button type="button" class="wt-btn" onclick="moveWidgetStep(\'' + item.id + '\', 1)" ' + (idx === layout.length - 1 ? 'disabled style="opacity:0.35"' : '') + '>↓</button>' +
+          '<button type="button" class="wt-btn" onclick="toggleMobileWidgetSpan(\'' + item.id + '\')">↔ ' + sizeLabel + '</button>' +
+          '<button type="button" class="wt-btn del" onclick="removeWidget(\'' + item.id + '\')">✕</button>' +
+        '</div>' +
+      '</div>' +
+      buildWidgetInnerHtml(item.id) +
+    '</div>';
+  }).join('');
+
+  renderKPIs(trades);
+  renderCharts(trades);
+  renderCalendar(trades);
+  renderRecentOnly(trades);
+  renderExtraWidgets(trades);
+};
+
+// --- 4. Постоянное запоминание пользователя в браузере (localStorage) ---
+initApp = async function() {
+  applySavedTheme();
+  updateDisplayModeBtn();
+  startSessionClock();
+  const cfg = window.CONFIG || {};
+  if (!window.supabase || !window.Chart) { setTimeout(initApp, 150); return; }
+
+  const isGuestDemo = localStorage.getItem('ice_demo_guest') === '1' || sessionStorage.getItem('ice_demo_guest') === '1';
+
+  if (!cfg.url || !cfg.key) {
+    if (!isGuestDemo) { window.location.href = './login.html'; return; }
+    localStorage.setItem('ice_demo_guest', '1');
+    isDemo = true;
+    const demoBtn = document.getElementById('btnDemo');
+    if (demoBtn) demoBtn.classList.add('active-demo');
+    renderUserProfile();
+    await loadTrades();
+    return;
+  }
+
+  sb = window.supabase.createClient(cfg.url, cfg.key, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      storage: window.localStorage
+    }
+  });
+
+  const { data } = await sb.auth.getSession();
+  if (data && data.session && data.session.user) {
+    currentUser = data.session.user;
+    localStorage.setItem('ice_last_user_email', currentUser.email || '');
+    renderUserProfile();
+    await loadTrades();
+  } else if (isGuestDemo) {
+    localStorage.setItem('ice_demo_guest', '1');
+    isDemo = true;
+    const demoBtn = document.getElementById('btnDemo');
+    if (demoBtn) demoBtn.classList.add('active-demo');
+    renderUserProfile();
+    await loadTrades();
+  } else {
+    window.location.href = './login.html';
+  }
+};
+
+handleLogout = async function() {
+  localStorage.removeItem('ice_demo_guest');
+  sessionStorage.removeItem('ice_demo_guest');
+  if (sb) await sb.auth.signOut();
+  window.location.href = './login.html';
+};
 
 initApp();
