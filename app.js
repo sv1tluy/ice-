@@ -2435,57 +2435,195 @@ renderDayPlanCalendar = function() {
     cntPill.className = 'stat-pill ' + (plannedCount > 0 ? 'pos' : '');
   }
 };
-// =========================================================
-// КАЛЕНДАРЬ ПЛАНОВ С ПОДСВЕТКОЙ ДНЕЙ И ВСПЛЫВАЮЩИМ ОКНОМ ПЛАНА
-// =========================================================
-function ensureDayPlanModalExists() {
-  if (document.getElementById('dayPlanPopupModal')) return;
+var planViewDate = new Date();
 
-  const wrap = document.createElement('div');
-  wrap.className = 'overlay';
-  wrap.id = 'dayPlanPopupModal';
-  wrap.onclick = closeDayPlanPopup;
-  wrap.innerHTML =
-    '<div class="modal trade-sheet-modal" style="max-width:440px;" onclick="event.stopPropagation()">' +
-      '<div class="ts-topbar">' +
-        '<button type="button" class="ts-circle-btn" onclick="closeDayPlanPopup()">‹</button>' +
-        '<div style="text-align:center;">' +
-          '<h3 id="dpModalTitle">План дня</h3>' +
-          '<div class="sub-hint" id="dpModalSub" style="font-size:10.5px;">2026-12-26</div>' +
+function changePlanMonth(delta) {
+  planViewDate = delta === 0
+    ? new Date()
+    : new Date(planViewDate.getFullYear(), planViewDate.getMonth() + delta, 1);
+  renderDayPlanCalendar();
+}
+
+function initDayPlan() {
+  const d = document.getElementById('planDate');
+  if (d && !d.value) d.value = new Date().toISOString().slice(0, 10);
+  loadDayPlan();
+  renderDayPlanCalendar();
+}
+
+function loadDayPlan() {
+  const d = document.getElementById('planDate');
+  if (!d || !d.value) return;
+  const all = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  const item = all[d.value] || { bias: 'Bullish (Лонг)', poi: '', scenario: '' };
+  document.getElementById('planBias').value = item.bias;
+  document.getElementById('planPoi').value = item.poi;
+  document.getElementById('planScenario').value = item.scenario;
+}
+
+function saveDayPlan() {
+  const d = document.getElementById('planDate').value;
+  if (!d) return;
+  const all = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  all[d] = {
+    bias: document.getElementById('planBias').value,
+    poi: document.getElementById('planPoi').value.trim(),
+    scenario: document.getElementById('planScenario').value.trim()
+  };
+  localStorage.setItem('ice_day_plans', JSON.stringify(all));
+  renderDayPlanCalendar();
+  alert('План на ' + d + ' сохранён!');
+}
+
+function openDayPlanPopup(dateStr) {
+  let modal = document.getElementById('dayPlanPopupModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.className = 'overlay';
+    modal.id = 'dayPlanPopupModal';
+    modal.onclick = closeDayPlanPopup;
+    modal.innerHTML =
+      '<div class="modal trade-sheet-modal" style="max-width:440px;" onclick="event.stopPropagation()">' +
+        '<div class="ts-topbar">' +
+          '<button type="button" class="ts-circle-btn" onclick="closeDayPlanPopup()">‹</button>' +
+          '<div style="text-align:center;">' +
+            '<h3 id="dpModalTitle">План дня</h3>' +
+            '<div class="sub-hint" id="dpModalSub" style="font-size:10.5px;"></div>' +
+          '</div>' +
+          '<button type="button" class="ts-circle-btn" onclick="closeDayPlanPopup()">✕</button>' +
         '</div>' +
-        '<button type="button" class="ts-circle-btn" onclick="closeDayPlanPopup()">✕</button>' +
-      '</div>' +
-      '<form class="ts-body" onsubmit="saveDayPlanFromPopup(event)">' +
-        '<input type="hidden" id="dpModalDate" />' +
-        '<div class="ts-card">' +
-          '<div class="form-grid form-grid-1">' +
-            '<div class="form-group">' +
-              '<label>Daily Bias (Направление)</label>' +
-              '<select id="dpModalBias" style="display:block !important;width:100%;height:38px;background:#0b0d14;border:1px solid #222638;border-radius:10px;color:#f3f4f8;padding:0 10px;">' +
-                '<option value="Bullish (Лонг)">Bullish (Лонг)</option>' +
-                '<option value="Bearish (Шорт)">Bearish (Шорт)</option>' +
-                '<option value="Neutral / Range">Neutral / Range</option>' +
-              '</select>' +
-            '</div>' +
-            '<div class="form-group">' +
-              '<label>Ключевые зоны / POI</label>' +
-              '<input type="text" id="dpModalPoi" placeholder="H4 FVG, BSL Лондона, PDL..." />' +
-            '</div>' +
-            '<div class="form-group">' +
-              '<label>Основной сценарий и условия входа</label>' +
-              '<textarea id="dpModalScenario" rows="5" placeholder="Жду снятие ликвидности Азии и слом структуры на M15..."></textarea>' +
+        '<form class="ts-body" onsubmit="saveDayPlanFromPopup(event)">' +
+          '<input type="hidden" id="dpModalDate" />' +
+          '<div class="ts-card">' +
+            '<div class="form-grid form-grid-1">' +
+              '<div class="form-group">' +
+                '<label>Daily Bias (Направление)</label>' +
+                '<select id="dpModalBias" style="display:block !important;width:100%;height:38px;background:#0b0d14;border:1px solid #222638;border-radius:10px;color:#f3f4f8;padding:0 10px;">' +
+                  '<option value="Bullish (Лонг)">Bullish (Лонг)</option>' +
+                  '<option value="Bearish (Шорт)">Bearish (Шорт)</option>' +
+                  '<option value="Neutral / Range">Neutral / Range</option>' +
+                '</select>' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label>Ключевые зоны / POI</label>' +
+                '<input type="text" id="dpModalPoi" placeholder="H4 FVG, BSL Лондона, PDL..." />' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label>Основной сценарий и условия входа</label>' +
+                '<textarea id="dpModalScenario" rows="5" placeholder="Жду снятие ликвидности Азии..."></textarea>' +
+              '</div>' +
             '</div>' +
           '</div>' +
-        '</div>' +
-        '<div class="ts-footer-btns">' +
-          '<button type="button" class="ts-btn-cancel" style="color:#f87171;border-color:var(--red-border);" onclick="deleteDayPlanFromPopup()">Удалить</button>' +
-          '<button type="submit" class="ts-btn-save">✓ Сохранить план</button>' +
-        '</div>' +
-      '</form>' +
-    '</div>';
+          '<div class="ts-footer-btns">' +
+            '<button type="button" class="ts-btn-cancel" style="color:#f87171;border-color:var(--red-border);" onclick="deleteDayPlanFromPopup()">Удалить</button>' +
+            '<button type="submit" class="ts-btn-save">✓ Сохранить план</button>' +
+          '</div>' +
+        '</form>' +
+      '</div>';
+    document.body.appendChild(modal);
+  }
 
-  document.body.appendChild(wrap);
+  const allPlans = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  const item = allPlans[dateStr] || { bias: 'Bullish (Лонг)', poi: '', scenario: '' };
+
+  document.getElementById('dpModalDate').value = dateStr;
+  document.getElementById('dpModalSub').textContent = dateStr;
+  document.getElementById('dpModalTitle').textContent = allPlans[dateStr] ? 'План на день' : 'Новый план дня';
+  document.getElementById('dpModalBias').value = item.bias || 'Bullish (Лонг)';
+  document.getElementById('dpModalPoi').value = item.poi || '';
+  document.getElementById('dpModalScenario').value = item.scenario || '';
+
+  const mainDate = document.getElementById('planDate');
+  if (mainDate) {
+    mainDate.value = dateStr;
+    loadDayPlan();
+  }
+
+  modal.style.display = 'flex';
+  modal.classList.add('open');
 }
+
+function closeDayPlanPopup() {
+  const modal = document.getElementById('dayPlanPopupModal');
+  if (modal) {
+    modal.classList.remove('open');
+    modal.style.display = 'none';
+  }
+}
+
+function saveDayPlanFromPopup(e) {
+  e.preventDefault();
+  const dateStr = document.getElementById('dpModalDate').value;
+  if (!dateStr) return;
+  const all = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  all[dateStr] = {
+    bias: document.getElementById('dpModalBias').value,
+    poi: document.getElementById('dpModalPoi').value.trim(),
+    scenario: document.getElementById('dpModalScenario').value.trim()
+  };
+  localStorage.setItem('ice_day_plans', JSON.stringify(all));
+  if (document.getElementById('planDate')?.value === dateStr) loadDayPlan();
+  closeDayPlanPopup();
+  renderDayPlanCalendar();
+}
+
+function deleteDayPlanFromPopup() {
+  const dateStr = document.getElementById('dpModalDate').value;
+  if (!dateStr || !confirm('Удалить план на ' + dateStr + '?')) return;
+  const all = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  delete all[dateStr];
+  localStorage.setItem('ice_day_plans', JSON.stringify(all));
+  if (document.getElementById('planDate')?.value === dateStr) loadDayPlan();
+  closeDayPlanPopup();
+  renderDayPlanCalendar();
+}
+
+function renderDayPlanCalendar() {
+  const label = document.getElementById('dpCalMonthLabel');
+  const grid = document.getElementById('dpCalDaysGrid');
+  if (!label || !grid) return;
+
+  const year = planViewDate.getFullYear();
+  const month = planViewDate.getMonth();
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  label.textContent = monthNames[month] + ' ' + year;
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const mmStr = String(month + 1).padStart(2, '0');
+  const allPlans = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+
+  let plannedCount = 0;
+  let html = '';
+  const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+
+  for (let i = 0; i < totalCells; i++) {
+    const dayNum = i - firstDay + 1;
+    if (dayNum < 1 || dayNum > daysInMonth) {
+      html += '<div class="cal-cell empty"></div>';
+    } else {
+      const dateStr = year + '-' + mmStr + '-' + String(dayNum).padStart(2, '0');
+      const hasPlan = Boolean(allPlans[dateStr]);
+      if (hasPlan) plannedCount++;
+
+      html += '<div class="cal-cell' + (hasPlan ? ' has-day-plan' : '') + '" onclick="openDayPlanPopup(\'' + dateStr + '\')">' +
+        '<div class="cal-day-num">' + dayNum + '</div>' +
+        '<div class="cal-day-info">' +
+          (hasPlan ? '<div class="dp-plan-mark">План</div>' : '') +
+        '</div>' +
+      '</div>';
+    }
+  }
+
+  grid.innerHTML = html;
+
+  const cntPill = document.getElementById('dpPlannedDaysPill');
+  if (cntPill) {
+    cntPill.textContent = plannedCount + (plannedCount === 1 ? ' day' : ' days');
+    cntPill.className = 'stat-pill ' + (plannedCount > 0 ? 'pos' : '');
+  }
+}
+
 
 function openDayPlanPopup(dateStr) {
   ensureDayPlanModalExists();
@@ -2609,23 +2747,1394 @@ renderDayPlanCalendar = function() {
     cntPill.className = 'stat-pill ' + (plannedCount > 0 ? 'pos' : '');
   }
 };
-// Принудительный запуск календаря планов при загрузке и переключении вкладок
-(function forceRenderPlanCalendar() {
-  if (typeof renderDayPlanCalendar === 'function') {
-    renderDayPlanCalendar();
-  }
-  const _origSwitchForPlan = switchTab;
-  switchTab = function(tab, el) {
-    _origSwitchForPlan(tab, el);
-    if (tab === 'dayplan' && typeof renderDayPlanCalendar === 'function') {
-      renderDayPlanCalendar();
+
+// Гарантированное открытие окна плана по клику на любую ячейку дня
+(function bindDayPlanCalendarClicks() {
+  document.addEventListener('click', function(e) {
+    const cell = e.target.closest('#dpCalDaysGrid .cal-cell:not(.empty)');
+    if (!cell) return;
+
+    const dayNumEl = cell.querySelector('.cal-day-num');
+    if (!dayNumEl) return;
+
+    const dayNum = parseInt(dayNumEl.textContent.trim(), 10);
+    if (isNaN(dayNum)) return;
+
+    const year = planViewDate.getFullYear();
+    const month = String(planViewDate.getMonth() + 1).padStart(2, '0');
+    const day = String(dayNum).padStart(2, '0');
+    const dateStr = year + '-' + month + '-' + day;
+
+    if (typeof openDayPlanPopup === 'function') {
+      openDayPlanPopup(dateStr);
     }
-  };
-  setTimeout(function() {
-    if (typeof renderDayPlanCalendar === 'function') renderDayPlanCalendar();
-  }, 200);
+  });
 })();
 
+// =========================================================
+// АВТОНОМНОЕ ОКНО ПЛАНА ДНЯ ПРИ НАЖАТИИ НА ЯЧЕЙКУ КАЛЕНДАРЯ
+// =========================================================
+function openDayPlanPopup(dateStr) {
+  let modal = document.getElementById('dayPlanPopupModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.className = 'overlay';
+    modal.id = 'dayPlanPopupModal';
+    modal.onclick = function() {
+      modal.classList.remove('open');
+      modal.style.display = 'none';
+    };
+    modal.innerHTML =
+      '<div class="modal trade-sheet-modal" style="max-width:440px;" onclick="event.stopPropagation()">' +
+        '<div class="ts-topbar">' +
+          '<button type="button" class="ts-circle-btn" id="dpBackBtn">‹</button>' +
+          '<div style="text-align:center;">' +
+            '<h3 id="dpModalTitle">План дня</h3>' +
+            '<div class="sub-hint" id="dpModalSub" style="font-size:10.5px;"></div>' +
+          '</div>' +
+          '<button type="button" class="ts-circle-btn" id="dpCloseBtn">✕</button>' +
+        '</div>' +
+        '<form class="ts-body" id="dpPopupForm">' +
+          '<input type="hidden" id="dpModalDate" />' +
+          '<div class="ts-card">' +
+            '<div class="form-grid form-grid-1">' +
+              '<div class="form-group">' +
+                '<label>Daily Bias (Направление)</label>' +
+                '<select id="dpModalBias" style="display:block !important;width:100%;height:38px;background:#0b0d14;border:1px solid #222638;border-radius:10px;color:#f3f4f8;padding:0 10px;">' +
+                  '<option value="Bullish (Лонг)">Bullish (Лонг)</option>' +
+                  '<option value="Bearish (Шорт)">Bearish (Шорт)</option>' +
+                  '<option value="Neutral / Range">Neutral / Range</option>' +
+                '</select>' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label>Ключевые зоны / POI</label>' +
+                '<input type="text" id="dpModalPoi" placeholder="H4 FVG, BSL Лондона, PDL..." />' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label>Основной сценарий и условия входа</label>' +
+                '<textarea id="dpModalScenario" rows="5" placeholder="Жду снятие ликвидности Азии..."></textarea>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ts-footer-btns">' +
+            '<button type="button" class="ts-btn-cancel" id="dpDelBtn" style="color:#f87171;border-color:var(--red-border);">Удалить</button>' +
+            '<button type="submit" class="ts-btn-save">✓ Сохранить план</button>' +
+          '</div>' +
+        '</form>' +
+      '</div>';
+    document.body.appendChild(modal);
+
+    const closeFn = function() { modal.classList.remove('open'); modal.style.display = 'none'; };
+    document.getElementById('dpBackBtn').onclick = closeFn;
+    document.getElementById('dpCloseBtn').onclick = closeFn;
+
+    document.getElementById('dpPopupForm').onsubmit = function(e) {
+      e.preventDefault();
+      const d = document.getElementById('dpModalDate').value;
+      const all = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+      all[d] = {
+        bias: document.getElementById('dpModalBias').value,
+        poi: document.getElementById('dpModalPoi').value.trim(),
+        scenario: document.getElementById('dpModalScenario').value.trim()
+      };
+      localStorage.setItem('ice_day_plans', JSON.stringify(all));
+      if (document.getElementById('planDate')?.value === d) loadDayPlan();
+      closeFn();
+      if (typeof renderDayPlanCalendar === 'function') renderDayPlanCalendar();
+    };
+
+    document.getElementById('dpDelBtn').onclick = function() {
+      const d = document.getElementById('dpModalDate').value;
+      if (!confirm('Удалить план на ' + d + '?')) return;
+      const all = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+      delete all[d];
+      localStorage.setItem('ice_day_plans', JSON.stringify(all));
+      if (document.getElementById('planDate')?.value === d) loadDayPlan();
+      closeFn();
+      if (typeof renderDayPlanCalendar === 'function') renderDayPlanCalendar();
+    };
+  }
+
+  const allPlans = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  const item = allPlans[dateStr] || { bias: 'Bullish (Лонг)', poi: '', scenario: '' };
+
+  document.getElementById('dpModalDate').value = dateStr;
+  document.getElementById('dpModalSub').textContent = dateStr;
+  document.getElementById('dpModalTitle').textContent = allPlans[dateStr] ? 'План на день' : 'Новый план дня';
+  document.getElementById('dpModalBias').value = item.bias || 'Bullish (Лонг)';
+  document.getElementById('dpModalPoi').value = item.poi || '';
+  document.getElementById('dpModalScenario').value = item.scenario || '';
+
+  modal.style.setProperty('display', 'flex', 'important');
+  modal.style.setProperty('z-index', '3500', 'important');
+  modal.classList.add('open');
+}
+
+document.addEventListener('click', function(e) {
+  const cell = e.target.closest('#dpCalDaysGrid .cal-cell:not(.empty)');
+  if (!cell) return;
+  const numEl = cell.querySelector('.cal-day-num');
+  if (!numEl) return;
+  const dayNum = parseInt(numEl.textContent.trim(), 10);
+  if (isNaN(dayNum)) return;
+  const baseDate = (typeof planViewDate !== 'undefined') ? planViewDate : new Date();
+  const dateStr = baseDate.getFullYear() + '-' + String(baseDate.getMonth() + 1).padStart(2, '0') + '-' + String(dayNum).padStart(2, '0');
+  openDayPlanPopup(dateStr);
+});
+// =========================================================
+// МНОЖЕСТВЕННЫЕ ПЛАНЫ НА ОДИН ДЕНЬ (СПИСОК + КАЛЕНДАРЬ + ПОПАП)
+// =========================================================
+function getDayPlansArray(dateStr) {
+  const all = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  const val = all[dateStr];
+  if (!val) return [];
+  if (Array.isArray(val)) return val;
+  // Совместимость со старым одиночным планом
+  if (val.bias || val.poi || val.scenario) {
+    return [{ id: 'legacy_' + dateStr, pair: val.pair || 'Основной', bias: val.bias || 'Bullish (Лонг)', poi: val.poi || '', scenario: val.scenario || '' }];
+  }
+  return [];
+}
+
+function setDayPlansArray(dateStr, list) {
+  const all = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  if (!list || list.length === 0) delete all[dateStr];
+  else all[dateStr] = list;
+  localStorage.setItem('ice_day_plans', JSON.stringify(all));
+}
+
+// Обновляем нижнюю форму на странице "План дня", чтобы она добавляла план в список дня
+saveDayPlan = function() {
+  const d = document.getElementById('planDate')?.value;
+  if (!d) return;
+  const list = getDayPlansArray(d);
+  list.push({
+    id: 'p_' + Date.now(),
+    pair: 'План #' + (list.length + 1),
+    bias: document.getElementById('planBias').value,
+    poi: document.getElementById('planPoi').value.trim(),
+    scenario: document.getElementById('planScenario').value.trim()
+  });
+  setDayPlansArray(d, list);
+  document.getElementById('planPoi').value = '';
+  document.getElementById('planScenario').value = '';
+  renderDayPlanCalendar();
+  openDayPlanPopup(d);
+};
+
+// Перерисовываем календарь с отображением количества планов за день
+renderDayPlanCalendar = function() {
+  const label = document.getElementById('dpCalMonthLabel');
+  const grid = document.getElementById('dpCalDaysGrid');
+  if (!label || !grid) return;
+
+  const baseDate = (typeof planViewDate !== 'undefined') ? planViewDate : new Date();
+  const year = baseDate.getFullYear();
+  const month = baseDate.getMonth();
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  label.textContent = monthNames[month] + ' ' + year;
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const mmStr = String(month + 1).padStart(2, '0');
+
+  let plannedDaysCount = 0;
+  let html = '';
+  const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+
+  for (let i = 0; i < totalCells; i++) {
+    const dayNum = i - firstDay + 1;
+    if (dayNum < 1 || dayNum > daysInMonth) {
+      html += '<div class="cal-cell empty"></div>';
+    } else {
+      const dateStr = year + '-' + mmStr + '-' + String(dayNum).padStart(2, '0');
+      const list = getDayPlansArray(dateStr);
+      const count = list.length;
+      if (count > 0) plannedDaysCount++;
+
+      const badgeText = count === 1 ? '1 план' : (count >= 2 && count <= 4 ? count + ' плана' : count + ' планов');
+
+      html += '<div class="cal-cell' + (count > 0 ? ' has-day-plan' : '') + '">' +
+        '<div class="cal-day-num">' + dayNum + '</div>' +
+        '<div class="cal-day-info">' +
+          (count > 0 ? '<div class="dp-plan-mark">' + badgeText + '</div>' : '') +
+        '</div>' +
+      '</div>';
+    }
+  }
+
+  grid.innerHTML = html;
+
+  const cntPill = document.getElementById('dpPlannedDaysPill');
+  if (cntPill) {
+    cntPill.textContent = plannedDaysCount + (plannedDaysCount === 1 ? ' day' : ' days');
+    cntPill.className = 'stat-pill ' + (plannedDaysCount > 0 ? 'pos' : '');
+  }
+};
+
+// Всплывающее окно со списком всех планов за выбранный день + добавление нового
+openDayPlanPopup = function(dateStr) {
+  let modal = document.getElementById('dayPlanPopupModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.className = 'overlay';
+    modal.id = 'dayPlanPopupModal';
+    modal.onclick = function() { modal.classList.remove('open'); modal.style.display = 'none'; };
+    modal.innerHTML =
+      '<div class="modal trade-sheet-modal" style="max-width:460px;" onclick="event.stopPropagation()">' +
+        '<div class="ts-topbar">' +
+          '<button type="button" class="ts-circle-btn" id="dpBackBtn">‹</button>' +
+          '<div style="text-align:center;">' +
+            '<h3 id="dpModalTitle">Планы на день</h3>' +
+            '<div class="sub-hint" id="dpModalSub" style="font-size:10.5px;"></div>' +
+          '</div>' +
+          '<button type="button" class="ts-circle-btn" id="dpCloseBtn">✕</button>' +
+        '</div>' +
+        '<div class="ts-body">' +
+          '<div id="dpExistingPlansList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>' +
+          '<form id="dpPopupForm" class="ts-card">' +
+            '<div class="ts-sec-title" id="dpFormHeading">+ Добавить план на этот день</div>' +
+            '<input type="hidden" id="dpModalDate" />' +
+            '<input type="hidden" id="dpEditPlanId" />' +
+            '<div class="form-grid">' +
+              '<div class="form-group">' +
+                '<label>Инструмент / Сессия</label>' +
+                '<input type="text" id="dpModalPair" placeholder="XAUUSD · London" />' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label>Daily Bias</label>' +
+                '<select id="dpModalBias" style="display:block !important;width:100%;height:38px;background:#0b0d14;border:1px solid #222638;border-radius:10px;color:#f3f4f8;padding:0 10px;">' +
+                  '<option value="Bullish (Лонг)">Bullish (Лонг)</option>' +
+                  '<option value="Bearish (Шорт)">Bearish (Шорт)</option>' +
+                  '<option value="Neutral / Range">Neutral / Range</option>' +
+                '</select>' +
+              '</div>' +
+              '<div class="form-group full">' +
+                '<label>Ключевые зоны / POI</label>' +
+                '<input type="text" id="dpModalPoi" placeholder="H4 FVG, BSL Лондона, PDL..." />' +
+              '</div>' +
+              '<div class="form-group full">' +
+                '<label>Сценарий и условия входа</label>' +
+                '<textarea id="dpModalScenario" rows="3" placeholder="Жду снятие ликвидности Азии..."></textarea>' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex;gap:8px;margin-top:10px;">' +
+              '<button type="button" class="ts-btn-cancel" id="dpCancelEditBtn" style="display:none;height:38px;" onclick="resetDayPlanPopupForm()">Отмена</button>' +
+              '<button type="submit" class="ts-btn-save" style="height:38px;width:100%;">✓ Сохранить план</button>' +
+            '</div>' +
+          '</form>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+
+    const closeFn = function() { modal.classList.remove('open'); modal.style.display = 'none'; };
+    document.getElementById('dpBackBtn').onclick = closeFn;
+    document.getElementById('dpCloseBtn').onclick = closeFn;
+
+    document.getElementById('dpPopupForm').onsubmit = function(e) {
+      e.preventDefault();
+      const d = document.getElementById('dpModalDate').value;
+      const editId = document.getElementById('dpEditPlanId').value;
+      const list = getDayPlansArray(d);
+
+      const item = {
+        id: editId || ('p_' + Date.now()),
+        pair: document.getElementById('dpModalPair').value.trim() || ('План #' + (list.length + 1)),
+        bias: document.getElementById('dpModalBias').value,
+        poi: document.getElementById('dpModalPoi').value.trim(),
+        scenario: document.getElementById('dpModalScenario').value.trim()
+      };
+
+      const nextList = editId
+        ? list.map(p => String(p.id) === String(editId) ? item : p)
+        : [...list, item];
+
+      setDayPlansArray(d, nextList);
+      resetDayPlanPopupForm();
+      renderDayPlanPopupList(d);
+      renderDayPlanCalendar();
+    };
+  }
+
+  document.getElementById('dpModalDate').value = dateStr;
+  document.getElementById('dpModalSub').textContent = dateStr;
+  resetDayPlanPopupForm();
+  renderDayPlanPopupList(dateStr);
+
+  modal.style.setProperty('display', 'flex', 'important');
+  modal.style.setProperty('z-index', '3500', 'important');
+  modal.classList.add('open');
+};
+
+function resetDayPlanPopupForm() {
+  document.getElementById('dpEditPlanId').value = '';
+  document.getElementById('dpFormHeading').textContent = '+ Добавить план на этот день';
+  document.getElementById('dpModalPair').value = '';
+  document.getElementById('dpModalBias').value = 'Bullish (Лонг)';
+  document.getElementById('dpModalPoi').value = '';
+  document.getElementById('dpModalScenario').value = '';
+  const cancelBtn = document.getElementById('dpCancelEditBtn');
+  if (cancelBtn) cancelBtn.style.display = 'none';
+}
+
+function editSingleDayPlan(dateStr, planId) {
+  const item = getDayPlansArray(dateStr).find(p => String(p.id) === String(planId));
+  if (!item) return;
+  document.getElementById('dpEditPlanId').value = item.id;
+  document.getElementById('dpFormHeading').textContent = 'Редактировать план';
+  document.getElementById('dpModalPair').value = item.pair || '';
+  document.getElementById('dpModalBias').value = item.bias || 'Bullish (Лонг)';
+  document.getElementById('dpModalPoi').value = item.poi || '';
+  document.getElementById('dpModalScenario').value = item.scenario || '';
+  const cancelBtn = document.getElementById('dpCancelEditBtn');
+  if (cancelBtn) cancelBtn.style.display = 'block';
+}
+
+function deleteSingleDayPlan(dateStr, planId) {
+  if (!confirm('Удалить этот план?')) return;
+  const nextList = getDayPlansArray(dateStr).filter(p => String(p.id) !== String(planId));
+  setDayPlansArray(dateStr, nextList);
+  resetDayPlanPopupForm();
+  renderDayPlanPopupList(dateStr);
+  renderDayPlanCalendar();
+}
+
+function renderDayPlanPopupList(dateStr) {
+  const box = document.getElementById('dpExistingPlansList');
+  if (!box) return;
+  const list = getDayPlansArray(dateStr);
+
+  if (!list.length) {
+    box.innerHTML = '<div class="sub-hint" style="text-align:center;padding:8px 0;">На этот день планов пока нет. Добавьте первый ниже.</div>';
+    return;
+  }
+
+  box.innerHTML = list.map(p => {
+    const isBull = (p.bias || '').toLowerCase().includes('bull');
+    const isBear = (p.bias || '').toLowerCase().includes('bear');
+    const tagCls = isBull ? 'tag-long' : (isBear ? 'tag-short' : '');
+    return '<div class="ts-card" style="margin-bottom:0 !important;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+        '<div style="display:flex;align-items:center;gap:6px;">' +
+          '<b>' + (p.pair || 'План') + '</b>' +
+          '<span class="tag-dir ' + tagCls + '">' + (p.bias || '') + '</span>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;">' +
+          '<button type="button" class="btn-del" style="color:#a29bfe;" onclick="editSingleDayPlan(\'' + dateStr + '\',\'' + p.id + '\')">Edit</button>' +
+          '<button type="button" class="btn-del" style="color:#f87171;" onclick="deleteSingleDayPlan(\'' + dateStr + '\',\'' + p.id + '\')">✕</button>' +
+        '</div>' +
+      '</div>' +
+      (p.poi ? '<div class="sub-hint" style="margin-bottom:4px;"><b>POI:</b> ' + p.poi + '</div>' : '') +
+      (p.scenario ? '<div style="font-size:12.5px;color:#e2e6f3;white-space:pre-line;">' + p.scenario + '</div>' : '') +
+    '</div>';
+  }).join('');
+}
+
+renderDayPlanCalendar();
+// =========================================================
+// ГАРАНТИРОВАННОЕ ВОССТАНОВЛЕНИЕ ВКЛАДОК "ПРАВИЛА" И "ЗАМЕТКИ"
+// =========================================================
+(function ensureRulesAndNotebookViews() {
+  const mainEl = document.querySelector('.main');
+  if (!mainEl) return;
+
+  // 1. Проверяем/восстанавливаем секцию "Правила"
+  let rulesView = document.getElementById('view-rules');
+  if (!rulesView || rulesView.parentElement !== mainEl) {
+    if (rulesView) rulesView.remove();
+    rulesView = document.createElement('div');
+    rulesView.className = 'content view-section';
+    rulesView.id = 'view-rules';
+    rulesView.innerHTML =
+      '<div class="card">' +
+        '<div class="card-header">' +
+          '<div>' +
+            '<div style="font-size:16px;font-weight:700;">Торговые правила</div>' +
+            '<div class="sub-hint">Чек-лист дисциплины перед открытием каждой позиции</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="rule-add-bar">' +
+          '<input type="text" id="newRuleInput" placeholder="Добавить новое правило..." />' +
+          '<button type="button" class="btn-add-trade btn-inline" onclick="addRule()">+ Добавить</button>' +
+        '</div>' +
+        '<div id="rulesList" class="notes-list"></div>' +
+      '</div>';
+    mainEl.appendChild(rulesView);
+  }
+
+  // 2. Проверяем/восстанавливаем секцию "Заметки"
+  let notesView = document.getElementById('view-notebook');
+  if (!notesView || notesView.parentElement !== mainEl) {
+    if (notesView) notesView.remove();
+    notesView = document.createElement('div');
+    notesView.className = 'content view-section';
+    notesView.id = 'view-notebook';
+    notesView.innerHTML =
+      '<div class="card">' +
+        '<div class="card-header">' +
+          '<div>' +
+            '<div style="font-size:16px;font-weight:700;">Заметки по сделкам</div>' +
+            '<div class="sub-hint">Разборы, наблюдения и выводы из торгового журнала</div>' +
+          '</div>' +
+        '</div>' +
+        '<div id="notesList" class="notes-list"></div>' +
+      '</div>';
+    mainEl.appendChild(notesView);
+  }
+
+  if (typeof renderRules === 'function') renderRules();
+})();
+// =========================================================
+// КРАСИВЫЕ КАРТОЧКИ ПРАВИЛ (БЕЗ ЧЕКБОКСОВ + ENTER)
+// =========================================================
+renderRules = function() {
+  const box = document.getElementById('rulesList');
+  if (!box) return;
+  const list = getRules();
+
+  if (!list.length) {
+    box.innerHTML = '<div class="prop-empty-box">Правил пока нет. Добавьте свой первый торговый принцип выше.</div>';
+    return;
+  }
+
+  box.innerHTML = list.map((r, idx) => {
+    const num = String(idx + 1).padStart(2, '0');
+    return '<div class="rule-card-item">' +
+      '<div class="rule-card-left">' +
+        '<div class="rule-num-badge">' + num + '</div>' +
+        '<div class="rule-card-text">' + r.text + '</div>' +
+      '</div>' +
+      '<button type="button" class="rule-card-del" onclick="deleteRule(\'' + r.id + '\')" title="Удалить правило">✕</button>' +
+    '</div>';
+  }).join('');
+};
+
+// Добавление правила по нажатию Enter в поле ввода
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'newRuleInput') {
+    e.preventDefault();
+    addRule();
+  }
+});
+
+renderRules();
+// =========================================================
+// ПАСПОРТ ТРЕЙДЕРА (ПРИ НАЖАТИИ НА ПРОФИЛЬ ICE @ICE)
+// =========================================================
+function getTraderAvatar() {
+  return localStorage.getItem('ice_user_avatar') || '';
+}
+
+function handleAvatarUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    localStorage.setItem('ice_user_avatar', ev.target.result);
+    renderTraderPassport();
+    renderUserProfile();
+  };
+  reader.readAsDataURL(file);
+}
+
+const _baseRenderUserProfile = renderUserProfile;
+renderUserProfile = function() {
+  _baseRenderUserProfile();
+  const av = getTraderAvatar();
+  ['sbAvatar', 'ppAvatar'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (av) {
+      el.innerHTML = '<img src="' + av + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />';
+    }
+  });
+};
+
+function switchProfileModalTab(tab, btnEl) {
+  document.querySelectorAll('#traderPassportModal .dw-tab').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  document.getElementById('tpPaneOverview').style.display = tab === 'overview' ? 'block' : 'none';
+  document.getElementById('tpPaneSettings').style.display = tab === 'settings' ? 'block' : 'none';
+}
+
+function renderTraderPassport() {
+  const p = getProfileData();
+  const av = getTraderAvatar();
+  const initials = getInitials(p.fullName);
+
+  const avInner = document.getElementById('tpAvatarInner');
+  if (avInner) {
+    avInner.innerHTML = av ? '<img src="' + av + '" />' : initials;
+  }
+
+  document.getElementById('tpDisplayName').textContent = p.fullName;
+  document.getElementById('tpDisplayHandle').textContent = '@' + p.handle.replace(/^@+/, '');
+
+  // Считаем статистику для рекордов и достижений
+  const totalTrades = rawTrades.length;
+  const pctList = rawTrades.map(t => getTradePct(t));
+  const wins = pctList.filter(v => v > 0);
+  const winRate = totalTrades ? Math.round((wins.length / totalTrades) * 100) : 0;
+  const bestTrade = pctList.length ? Math.max(0, ...pctList) : 0;
+  const maxRr = rawTrades.reduce((m, t) => Math.max(m, Number(t.rr || 0)), 0);
+
+  // Лучшая серия побед
+  let bestStreak = 0, curS = 0;
+  pctList.forEach(v => { if (v > 0) { curS++; bestStreak = Math.max(bestStreak, curS); } else if (v < 0) curS = 0; });
+
+  // Считаем количество дней с планами и проп-счетов
+  const plansObj = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  const plannedDays = Object.keys(plansObj).length;
+  const propCount = getPropAccounts().length;
+
+  // Определяем ранг трейдера
+  let rankTitle = 'Disciplined Trader';
+  if (totalTrades >= 50 && winRate >= 55) rankTitle = 'Master Executor';
+  else if (propCount > 0 && totalTrades >= 15) rankTitle = 'Funded Challenger';
+  else if (totalTrades >= 10) rankTitle = 'Consistent Operator';
+  document.getElementById('tpRankLabel').textContent = rankTitle;
+
+  document.getElementById('tpStatsGrid').innerHTML =
+    '<div class="tp-stat-tile"><div class="sub-hint">Всего сделок</div><div class="tp-stat-val">' + totalTrades + '</div></div>' +
+    '<div class="tp-stat-tile"><div class="sub-hint">Общий Win Rate</div><div class="tp-stat-val c-green">' + winRate + '%</div></div>' +
+    '<div class="tp-stat-tile"><div class="sub-hint">Лучший трейд</div><div class="tp-stat-val c-green">+' + bestTrade.toFixed(2) + '%</div></div>' +
+    '<div class="tp-stat-tile"><div class="sub-hint">Макс. серия побед</div><div class="tp-stat-val">' + bestStreak + ' подряд</div></div>';
+
+  const achievements = [
+    { icon: '⚡', title: 'Первый профит', desc: 'Закрыта прибыльная сделка', ok: wins.length >= 1 },
+    { icon: '🎯', title: 'Снайпер 1:3+', desc: 'Сделка с R:R от 3.0 и выше', ok: maxRr >= 3 },
+    { icon: '🔥', title: 'Серия 3+ побед', desc: '3 прибыльные сделки подряд', ok: bestStreak >= 3 },
+    { icon: '🧭', title: 'Стратег', desc: 'Записано 3+ плана дня', ok: plannedDays >= 3 },
+    { icon: '🏦', title: 'Проп-аккаунт', desc: 'Добавлен торговый счёт', ok: propCount >= 1 },
+    { icon: '💎', title: 'Опыт 25+ сделок', desc: '25 сделок в журнале', ok: totalTrades >= 25 }
+  ];
+
+  document.getElementById('tpBadgesGrid').innerHTML = achievements.map(a =>
+    '<div class="tp-badge-card ' + (a.ok ? 'unlocked' : '') + '">' +
+      '<div class="tp-badge-ico">' + a.icon + '</div>' +
+      '<div style="min-width:0;">' +
+        '<div style="font-size:12px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + a.title + '</div>' +
+        '<div style="font-size:10.5px;color:var(--text-muted);line-height:1.25;">' + a.desc + '</div>' +
+      '</div>' +
+    '</div>'
+  ).join('');
+}
+
+openProfileSettings = function(openSettingsTab) {
+  closeProfileMenu();
+  let modal = document.getElementById('traderPassportModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.className = 'overlay';
+    modal.id = 'traderPassportModal';
+    modal.onclick = function() { modal.classList.remove('open'); modal.style.display = 'none'; };
+    modal.innerHTML =
+      '<div class="modal trade-sheet-modal" style="max-width:460px;" onclick="event.stopPropagation()">' +
+        '<div class="ts-topbar">' +
+          '<button type="button" class="ts-circle-btn" id="tpCloseLeft">‹</button>' +
+          '<h3>Карточка трейдера</h3>' +
+          '<button type="button" class="ts-circle-btn" id="tpCloseRight">✕</button>' +
+        '</div>' +
+        '<div style="padding:10px 14px 0;background:#0b0d13;">' +
+          '<div class="drawer-tabs">' +
+            '<button type="button" class="dw-tab active" id="tpTabBtnOverview" onclick="switchProfileModalTab(\'overview\', this)">Профиль и рекорды</button>' +
+            '<button type="button" class="dw-tab" id="tpTabBtnSettings" onclick="switchProfileModalTab(\'settings\', this)">Настройки и импорт</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ts-body">' +
+          '<!-- Вкладка 1: Паспорт трейдера -->' +
+          '<div id="tpPaneOverview">' +
+            '<div class="tp-banner" style="margin-bottom:10px;">' +
+              '<label class="tp-avatar-wrap" title="Нажмите, чтобы загрузить фото">' +
+                '<input type="file" accept="image/*" style="display:none;" onchange="handleAvatarUpload(event)" />' +
+                '<div class="tp-avatar-inner" id="tpAvatarInner">IC</div>' +
+              '</label>' +
+              '<div style="min-width:0;flex:1;">' +
+                '<div style="font-size:18px;font-weight:800;color:#fff;" id="tpDisplayName">Ice</div>' +
+                '<div class="sub-hint" id="tpDisplayHandle">@ice</div>' +
+                '<div class="tp-rank-badge">★ <span id="tpRankLabel">Disciplined Trader</span></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ts-card" style="margin-bottom:10px;">' +
+              '<div class="ts-sec-title">Личные рекорды</div>' +
+              '<div class="tp-stats-grid" id="tpStatsGrid"></div>' +
+            '</div>' +
+            '<div class="ts-card">' +
+              '<div class="ts-sec-title">Достижения журнала</div>' +
+              '<div class="tp-badges-grid" id="tpBadgesGrid"></div>' +
+            '</div>' +
+          '</div>' +
+
+          '<!-- Вкладка 2: Настройки, импорт и бэкап -->' +
+          '<div id="tpPaneSettings" style="display:none;">' +
+            '<form id="tpSettingsForm" class="ts-card" style="margin-bottom:10px;">' +
+              '<div class="ts-sec-title">Данные профиля</div>' +
+              '<div class="form-grid form-grid-1">' +
+                '<div class="form-group"><label>Имя трейдера</label><input type="text" id="tpInpName" required /></div>' +
+                '<div class="form-group"><label>Handle (никнейм без @)</label><input type="text" id="tpInpHandle" required /></div>' +
+              '</div>' +
+              '<button type="submit" class="ts-btn-save" style="width:100%;height:38px;margin-top:12px;">✓ Сохранить профиль</button>' +
+            '</form>' +
+            '<div class="ts-card">' +
+              '<div class="ts-sec-title">Перенос сделок со старого журнала</div>' +
+              '<textarea id="importJsonTextarea" rows="3" placeholder=\'Вставьте JSON-код: {"name":"Ice","trades":[...]}\' style="width:100%;margin-bottom:8px;font-family:monospace;font-size:11.5px;"></textarea>' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+                '<button type="button" class="btn-add-trade btn-inline" onclick="handleImportTradesText()">Импортировать код</button>' +
+                '<button type="button" class="pill-btn" onclick="exportTradesBackup()">Бэкап (.json)</button>' +
+              '</div>' +
+              '<div id="importStatusMsg" class="sub-hint" style="margin-top:8px;"></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(modal);
+
+    const closeFn = function() { modal.classList.remove('open'); modal.style.display = 'none'; };
+    document.getElementById('tpCloseLeft').onclick = closeFn;
+    document.getElementById('tpCloseRight').onclick = closeFn;
+
+    document.getElementById('tpSettingsForm').onsubmit = function(e) {
+      e.preventDefault();
+      const fullName = document.getElementById('tpInpName').value.trim() || 'Ice';
+      const handle = document.getElementById('tpInpHandle').value.trim().replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '') || 'ice';
+      localStorage.setItem('ice_user_profile', JSON.stringify({ fullName, handle, customHandle: true }));
+      renderUserProfile();
+      renderTraderPassport();
+      switchProfileModalTab('overview', document.getElementById('tpTabBtnOverview'));
+    };
+  }
+
+  const p = getProfileData();
+  document.getElementById('tpInpName').value = p.fullName;
+  document.getElementById('tpInpHandle').value = p.handle.replace(/^@+/, '');
+
+  renderTraderPassport();
+  if (openSettingsTab === true) {
+    switchProfileModalTab('settings', document.getElementById('tpTabBtnSettings'));
+  } else {
+    switchProfileModalTab('overview', document.getElementById('tpTabBtnOverview'));
+  }
+
+  modal.style.setProperty('display', 'flex', 'important');
+  modal.style.setProperty('z-index', '3500', 'important');
+  modal.classList.add('open');
+};
+
+renderUserProfile();
+// =========================================================
+// КАРТОЧКА ТРЕЙДЕРА (БЕЗ НАСТРОЕК) + КРОППЕР АВАТАРА
+// =========================================================
+var cropState = { img: null, scale: 1, minScale: 1, x: 0, y: 0, dragging: false, startX: 0, startY: 0 };
+
+function openAvatarCropper(imageSrc) {
+  let cropModal = document.getElementById('avatarCropModal');
+  if (!cropModal) {
+    cropModal = document.createElement('div');
+    cropModal.className = 'overlay';
+    cropModal.id = 'avatarCropModal';
+    cropModal.innerHTML =
+      '<div class="modal trade-sheet-modal" style="max-width:360px;" onclick="event.stopPropagation()">' +
+        '<div class="ts-topbar">' +
+          '<button type="button" class="ts-circle-btn" id="cropCloseLeft">‹</button>' +
+          '<h3>Обрезка аватара</h3>' +
+          '<button type="button" class="ts-circle-btn" id="cropCloseRight">✕</button>' +
+        '</div>' +
+        '<div class="ts-body">' +
+          '<div class="sub-hint" style="text-align:center;">Двигайте фото пальцем или мышкой и настройте масштаб</div>' +
+          '<div class="crop-stage" id="cropStage"><canvas id="cropCanvas" width="240" height="240"></canvas></div>' +
+          '<div class="crop-zoom-row">' +
+            '<span class="sub-hint">−</span>' +
+            '<input type="range" id="cropZoomRange" min="1" max="3" step="0.02" value="1" />' +
+            '<span class="sub-hint">+</span>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px;margin-top:8px;">' +
+            '<button type="button" class="ts-btn-cancel" id="cropCancelBtn" style="height:40px;">Отмена</button>' +
+            '<button type="button" class="ts-btn-save" id="cropApplyBtn" style="height:40px;">✓ Применить</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(cropModal);
+
+    const closeCrop = () => { cropModal.classList.remove('open'); cropModal.style.display = 'none'; };
+    document.getElementById('cropCloseLeft').onclick = closeCrop;
+    document.getElementById('cropCloseRight').onclick = closeCrop;
+    document.getElementById('cropCancelBtn').onclick = closeCrop;
+
+    const stage = document.getElementById('cropStage');
+    const zoomInp = document.getElementById('cropZoomRange');
+
+    zoomInp.addEventListener('input', function() {
+      if (!cropState.img) return;
+      cropState.scale = cropState.minScale * parseFloat(this.value);
+      clampCropCoords();
+      drawCropCanvas();
+    });
+
+    const onDown = (cx, cy) => {
+      cropState.dragging = true;
+      cropState.startX = cx - cropState.x;
+      cropState.startY = cy - cropState.y;
+    };
+    const onMove = (cx, cy) => {
+      if (!cropState.dragging) return;
+      cropState.x = cx - cropState.startX;
+      cropState.y = cy - cropState.startY;
+      clampCropCoords();
+      drawCropCanvas();
+    };
+    const onUp = () => { cropState.dragging = false; };
+
+    stage.addEventListener('mousedown', e => onDown(e.clientX, e.clientY));
+    window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+    window.addEventListener('mouseup', onUp);
+
+    stage.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) onDown(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    stage.addEventListener('touchmove', e => {
+      if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    stage.addEventListener('touchend', onUp);
+
+        document.getElementById('cropApplyBtn').onclick = function() {
+      if (!cropState.img) return;
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = 256;
+      outCanvas.height = 256;
+      const octx = outCanvas.getContext('2d');
+
+      // В кроппере видимый круг имеет диаметр 224px (отступ 8px от краёв 240px)
+      const zoomToCircle = 256 / 224;
+      const drawX = (cropState.x - 8) * zoomToCircle;
+      const drawY = (cropState.y - 8) * zoomToCircle;
+      const drawW = cropState.img.width * cropState.scale * zoomToCircle;
+      const drawH = cropState.img.height * cropState.scale * zoomToCircle;
+
+      octx.drawImage(cropState.img, drawX, drawY, drawW, drawH);
+      const croppedDataUrl = outCanvas.toDataURL('image/jpeg', 0.9);
+      localStorage.setItem('ice_user_avatar', croppedDataUrl);
+      renderUserProfile();
+      renderTraderPassport();
+      closeCrop();
+    };
+
+  }
+
+  const img = new Image();
+  img.onload = function() {
+    cropState.img = img;
+    cropState.minScale = Math.max(240 / img.width, 240 / img.height);
+    cropState.scale = cropState.minScale;
+    cropState.x = (240 - img.width * cropState.scale) / 2;
+    cropState.y = (240 - img.height * cropState.scale) / 2;
+    document.getElementById('cropZoomRange').value = '1';
+    drawCropCanvas();
+
+    cropModal.style.setProperty('display', 'flex', 'important');
+    cropModal.style.setProperty('z-index', '3800', 'important');
+    cropModal.classList.add('open');
+  };
+  img.src = imageSrc;
+}
+
+function clampCropCoords() {
+  if (!cropState.img) return;
+  const w = cropState.img.width * cropState.scale;
+  const h = cropState.img.height * cropState.scale;
+  if (cropState.x > 0) cropState.x = 0;
+  if (cropState.y > 0) cropState.y = 0;
+  if (cropState.x < 240 - w) cropState.x = 240 - w;
+  if (cropState.y < 240 - h) cropState.y = 240 - h;
+}
+
+function drawCropCanvas() {
+  const canvas = document.getElementById('cropCanvas');
+  if (!canvas || !cropState.img) return;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 240, 240);
+
+  ctx.drawImage(
+    cropState.img,
+    cropState.x,
+    cropState.y,
+    cropState.img.width * cropState.scale,
+    cropState.img.height * cropState.scale
+  );
+
+  // Затемняем углы за пределами круга аватара
+  ctx.save();
+  ctx.fillStyle = 'rgba(8, 10, 15, 0.62)';
+  ctx.beginPath();
+  ctx.rect(0, 0, 240, 240);
+  ctx.arc(120, 120, 112, 0, Math.PI * 2, true);
+  ctx.fill();
+
+  // Тонкая фиолетовая рамка круга
+  ctx.strokeStyle = '#8b5cf6';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(120, 120, 112, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+handleAvatarUpload = function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    openAvatarCropper(ev.target.result);
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+};
+
+// Перестраиваем Карточку трейдера — только витрина (без вкладок и без настроек)
+const oldPassport = document.getElementById('traderPassportModal');
+if (oldPassport) oldPassport.remove();
+
+openProfileSettings = function() {
+  closeProfileMenu();
+  let modal = document.getElementById('traderPassportModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.className = 'overlay';
+    modal.id = 'traderPassportModal';
+    modal.onclick = function() { modal.classList.remove('open'); modal.style.display = 'none'; };
+    modal.innerHTML =
+      '<div class="modal trade-sheet-modal" style="max-width:440px;" onclick="event.stopPropagation()">' +
+        '<div class="ts-topbar">' +
+          '<button type="button" class="ts-circle-btn" id="tpCloseLeft">‹</button>' +
+          '<h3>Карточка трейдера</h3>' +
+          '<button type="button" class="ts-circle-btn" id="tpCloseRight">✕</button>' +
+        '</div>' +
+        '<div class="ts-body">' +
+          '<div class="tp-banner" style="margin-bottom:10px;">' +
+            '<label class="tp-avatar-wrap" title="Нажмите, чтобы загрузить и обрезать фото">' +
+              '<input type="file" accept="image/*" style="display:none;" onchange="handleAvatarUpload(event)" />' +
+              '<div class="tp-avatar-inner" id="tpAvatarInner">IC</div>' +
+            '</label>' +
+            '<div style="min-width:0;flex:1;">' +
+              '<div style="font-size:18px;font-weight:800;color:#fff;" id="tpDisplayName">Ice</div>' +
+              '<div class="sub-hint" id="tpDisplayHandle">@ice</div>' +
+              '<div class="tp-rank-badge">★ <span id="tpRankLabel">Disciplined Trader</span></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ts-card" style="margin-bottom:10px;">' +
+            '<div class="ts-sec-title">Личные рекорды</div>' +
+            '<div class="tp-stats-grid" id="tpStatsGrid"></div>' +
+          '</div>' +
+          '<div class="ts-card">' +
+            '<div class="ts-sec-title">Достижения журнала</div>' +
+            '<div class="tp-badges-grid" id="tpBadgesGrid"></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+
+    const closeFn = function() { modal.classList.remove('open'); modal.style.display = 'none'; };
+    document.getElementById('tpCloseLeft').onclick = closeFn;
+    document.getElementById('tpCloseRight').onclick = closeFn;
+  }
+
+  renderTraderPassport();
+  modal.style.setProperty('display', 'flex', 'important');
+  modal.style.setProperty('z-index', '3500', 'important');
+  modal.classList.add('open');
+};
+
+// Возвращаем пункту меню "Settings" открытие стандартного окна настроек и импорта
+const settingsMenuBtn = document.querySelector('.pp-menu-item[onclick*="openProfileSettings"]');
+if (settingsMenuBtn) {
+  settingsMenuBtn.onclick = function() {
+    closeProfileMenu();
+    const p = getProfileData();
+    document.getElementById('setFullName').value = p.fullName;
+    document.getElementById('setHandle').value = p.handle.replace(/^@+/, '');
+    document.getElementById('setEmailReadonly').value = currentUser ? currentUser.email : 'Demo Guest';
+    const sm = document.getElementById('profileSettingsModal');
+    if (sm) {
+      sm.style.setProperty('display', 'flex', 'important');
+      sm.classList.add('open');
+    }
+  };
+}
+// =========================================================
+// ОБНОВЛЁННОЕ ОКНО НАСТРОЕК (ТЕМЫ, ВСТАВКА ИЗ БУФЕРА, ЧИСТЫЙ UI)
+// =========================================================
+function selectAccentThemeDirect(themeName) {
+  document.body.classList.remove('theme-blue', 'theme-emerald');
+  if (themeName) document.body.classList.add(themeName);
+  localStorage.setItem('ice_accent_theme', themeName);
+  updateThemeChipsUI();
+}
+
+function updateThemeChipsUI() {
+  const cur = localStorage.getItem('ice_accent_theme') || '';
+  document.querySelectorAll('.theme-chip').forEach(btn => {
+    btn.classList.toggle('active', (btn.dataset.theme || '') === cur);
+  });
+}
+
+async function pasteJsonFromClipboard() {
+  const ta = document.getElementById('importJsonTextarea');
+  const st = document.getElementById('importStatusMsg');
+  if (!ta) return;
+  try {
+    const clipText = await navigator.clipboard.readText();
+    if (clipText) {
+      ta.value = clipText;
+      if (st) st.innerHTML = '<span class="c-green">Код вставлен из буфера обмена. Нажмите «Импортировать код».</span>';
+    }
+  } catch (e) {
+    ta.focus();
+    if (st) st.textContent = 'Нажмите на поле и выберите «Вставить».';
+  }
+}
+
+function buildCleanSettingsModal() {
+  const old = document.getElementById('profileSettingsModal');
+  if (!old) return;
+
+  old.innerHTML =
+    '<div class="modal" onclick="event.stopPropagation()">' +
+      '<div class="modal-head">' +
+        '<h3>Настройки журнала</h3>' +
+        '<button type="button" class="btn-del close-x" onclick="closeProfileSettings()">✕</button>' +
+      '</div>' +
+      '<form onsubmit="saveProfileSettings(event)">' +
+        '<div class="settings-sec-card">' +
+          '<div class="settings-sec-title">Профиль трейдера</div>' +
+          '<div class="form-grid">' +
+            '<div class="form-group">' +
+              '<label>Имя трейдера</label>' +
+              '<input type="text" id="setFullName" placeholder="Ice" required />' +
+            '</div>' +
+            '<div class="form-group">' +
+              '<label>Handle (без @)</label>' +
+              '<input type="text" id="setHandle" placeholder="ice" required />' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="settings-sec-card">' +
+          '<div class="settings-sec-title">Акцентный цвет интерфейса</div>' +
+          '<div class="theme-pills-row">' +
+            '<button type="button" class="theme-chip" data-theme="" onclick="selectAccentThemeDirect(\'\')">' +
+              '<span class="theme-dot" style="background:#6c5ce7;"></span><span>Violet</span>' +
+            '</button>' +
+            '<button type="button" class="theme-chip" data-theme="theme-blue" onclick="selectAccentThemeDirect(\'theme-blue\')">' +
+              '<span class="theme-dot" style="background:#2563eb;"></span><span>Blue</span>' +
+            '</button>' +
+            '<button type="button" class="theme-chip" data-theme="theme-emerald" onclick="selectAccentThemeDirect(\'theme-emerald\')">' +
+              '<span class="theme-dot" style="background:#059669;"></span><span>Emerald</span>' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="settings-sec-card" style="margin-bottom:0;">' +
+          '<div class="settings-sec-title">' +
+            '<span>Перенос сделок (JSON)</span>' +
+            '<button type="button" class="paste-mini-btn" onclick="pasteJsonFromClipboard()">Вставить код</button>' +
+          '</div>' +
+          '<textarea id="importJsonTextarea" rows="3" placeholder=\'{"name":"Ice","trades":[...]}\' style="width:100%;margin-bottom:10px;font-family:monospace;font-size:11.5px;"></textarea>' +
+          '<div class="import-btn-grid">' +
+            '<button type="button" class="btn-add-trade btn-inline" onclick="handleImportTradesText()">Импортировать</button>' +
+            '<button type="button" class="pill-btn" onclick="exportTradesBackup()">Скачать бэкап</button>' +
+          '</div>' +
+          '<div id="importStatusMsg" class="sub-hint" style="margin-top:8px;"></div>' +
+        '</div>' +
+
+        '<div class="modal-actions">' +
+          '<button type="button" class="pill-btn" onclick="closeProfileSettings()">Закрыть</button>' +
+          '<button type="submit" class="btn-add-trade btn-inline">✓ Сохранить</button>' +
+        '</div>' +
+      '</form>' +
+    '</div>';
+}
+
+buildCleanSettingsModal();
+
+// Обновляем обработчик открытия Settings из меню профиля
+const _cleanSettingsMenuBtn = document.querySelector('.pp-menu-item[onclick*="openProfileSettings"]');
+if (_cleanSettingsMenuBtn) {
+  _cleanSettingsMenuBtn.onclick = function() {
+    closeProfileMenu();
+    buildCleanSettingsModal();
+    const p = getProfileData();
+    document.getElementById('setFullName').value = p.fullName;
+    document.getElementById('setHandle').value = p.handle.replace(/^@+/, '');
+    updateThemeChipsUI();
+    const sm = document.getElementById('profileSettingsModal');
+    if (sm) {
+      sm.style.setProperty('display', 'flex', 'important');
+      sm.classList.add('open');
+    }
+  };
+}
+// =========================================================
+// ГАРАНТИРОВАННАЯ РАБОТА ВСЕХ КНОПОК В ОКНЕ НАСТРОЕК
+// =========================================================
+closeProfileSettings = function() {
+  const sm = document.getElementById('profileSettingsModal');
+  if (sm) {
+    sm.classList.remove('open');
+    sm.style.display = 'none';
+  }
+};
+
+saveProfileSettings = function(e) {
+  if (e) e.preventDefault();
+  const nameInp = document.getElementById('setFullName');
+  const handleInp = document.getElementById('setHandle');
+  const fullName = (nameInp && nameInp.value.trim()) ? nameInp.value.trim() : 'Ice';
+  const rawHandle = (handleInp && handleInp.value.trim()) ? handleInp.value.trim() : 'ice';
+  const handle = rawHandle.replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '') || 'ice';
+
+  localStorage.setItem('ice_user_profile', JSON.stringify({
+    fullName: fullName,
+    handle: handle,
+    customHandle: true
+  }));
+
+  if (typeof renderUserProfile === 'function') renderUserProfile();
+  if (typeof renderTraderPassport === 'function') renderTraderPassport();
+  closeProfileSettings();
+};
+// Прямая привязка кнопки "Сохранить" в окне настроек без зависимости от form submit
+saveProfileSettings = function(e) {
+  if (e && e.preventDefault) e.preventDefault();
+
+  const nameInp = document.getElementById('setFullName');
+  const handleInp = document.getElementById('setHandle');
+
+  const fullName = (nameInp && nameInp.value.trim()) ? nameInp.value.trim() : 'Ice';
+  const rawHandle = (handleInp && handleInp.value.trim()) ? handleInp.value.trim() : 'ice';
+  const handle = rawHandle.replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '') || 'ice';
+
+  localStorage.setItem('ice_user_profile', JSON.stringify({
+    fullName: fullName,
+    handle: handle,
+    customHandle: true
+  }));
+
+  if (typeof renderUserProfile === 'function') renderUserProfile();
+  if (typeof renderTraderPassport === 'function') renderTraderPassport();
+
+  const sm = document.getElementById('profileSettingsModal');
+  if (sm) {
+    sm.classList.remove('open');
+    sm.style.setProperty('display', 'none', 'important');
+  }
+};
+
+document.addEventListener('click', function(e) {
+  const saveBtn = e.target.closest('#profileSettingsModal .modal-actions .btn-add-trade');
+  if (saveBtn) {
+    e.preventDefault();
+    saveProfileSettings();
+  }
+});
+// Считываем Имя и Handle строго из открытого модального окна настроек
+saveProfileSettings = function(e) {
+  if (e && e.preventDefault) e.preventDefault();
+
+  const sm = document.getElementById('profileSettingsModal');
+  const nameInp = sm ? sm.querySelector('#setFullName') : document.getElementById('setFullName');
+  const handleInp = sm ? sm.querySelector('#setHandle') : document.getElementById('setHandle');
+
+  const fullName = (nameInp && nameInp.value.trim()) ? nameInp.value.trim() : 'Ice';
+  const rawHandle = (handleInp && handleInp.value.trim()) ? handleInp.value.trim() : 'ice';
+  const handle = rawHandle.replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '') || 'ice';
+
+  localStorage.setItem('ice_user_profile', JSON.stringify({
+    fullName: fullName,
+    handle: handle,
+    customHandle: true
+  }));
+
+  if (typeof renderUserProfile === 'function') renderUserProfile();
+  if (typeof renderTraderPassport === 'function') renderTraderPassport();
+
+  if (sm) {
+    sm.classList.remove('open');
+    sm.style.setProperty('display', 'none', 'important');
+  }
+};
+// =========================================================
+// НЕЗАВИСИМОЕ ОКНО НАСТРОЕК V2 (ГАРАНТИРОВАННОЕ СОХРАНЕНИЕ)
+// =========================================================
+function openCleanSettingsV2() {
+  closeProfileMenu();
+
+  let modal = document.getElementById('iceSettingsV2');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.className = 'overlay';
+    modal.id = 'iceSettingsV2';
+    modal.onclick = closeCleanSettingsV2;
+    modal.innerHTML =
+      '<div class="modal" style="max-width:440px;" onclick="event.stopPropagation()">' +
+        '<div class="modal-head">' +
+          '<h3>Настройки журнала</h3>' +
+          '<button type="button" class="btn-del close-x" id="v2CloseX">✕</button>' +
+        '</div>' +
+
+        '<div class="settings-sec-card">' +
+          '<div class="settings-sec-title">Профиль трейдера</div>' +
+          '<div class="form-grid">' +
+            '<div class="form-group">' +
+              '<label>Имя трейдера</label>' +
+              '<input type="text" id="v2Name" placeholder="Ice" />' +
+            '</div>' +
+            '<div class="form-group">' +
+              '<label>Handle (без @)</label>' +
+              '<input type="text" id="v2Handle" placeholder="ice" />' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="settings-sec-card">' +
+          '<div class="settings-sec-title">Акцентный цвет интерфейса</div>' +
+          '<div class="theme-pills-row">' +
+            '<button type="button" class="theme-chip" data-theme="" onclick="selectAccentThemeDirect(\'\')">' +
+              '<span class="theme-dot" style="background:#6c5ce7;"></span><span>Violet</span>' +
+            '</button>' +
+            '<button type="button" class="theme-chip" data-theme="theme-blue" onclick="selectAccentThemeDirect(\'theme-blue\')">' +
+              '<span class="theme-dot" style="background:#2563eb;"></span><span>Blue</span>' +
+            '</button>' +
+            '<button type="button" class="theme-chip" data-theme="theme-emerald" onclick="selectAccentThemeDirect(\'theme-emerald\')">' +
+              '<span class="theme-dot" style="background:#059669;"></span><span>Emerald</span>' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="settings-sec-card" style="margin-bottom:0;">' +
+          '<div class="settings-sec-title">' +
+            '<span>Перенос сделок (JSON)</span>' +
+            '<button type="button" class="paste-mini-btn" onclick="pasteJsonFromClipboard()">Вставить код</button>' +
+          '</div>' +
+          '<textarea id="importJsonTextarea" rows="3" placeholder=\'{"name":"Ice","trades":[...]}\' style="width:100%;margin-bottom:10px;font-family:monospace;font-size:11.5px;"></textarea>' +
+          '<div class="import-btn-grid">' +
+            '<button type="button" class="btn-add-trade btn-inline" onclick="handleImportTradesText()">Импортировать</button>' +
+            '<button type="button" class="pill-btn" onclick="exportTradesBackup()">Скачать бэкап</button>' +
+          '</div>' +
+          '<div id="importStatusMsg" class="sub-hint" style="margin-top:8px;"></div>' +
+        '</div>' +
+
+        '<div class="modal-actions" style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:14px;">' +
+          '<button type="button" class="pill-btn" id="v2CancelBtn" style="height:42px;justify-content:center;width:100%;">Закрыть</button>' +
+          '<button type="button" class="btn-add-trade btn-inline" id="v2SaveBtn" style="height:42px;justify-content:center;width:100%;">✓ Сохранить</button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(modal);
+
+    document.getElementById('v2CloseX').onclick = closeCleanSettingsV2;
+    document.getElementById('v2CancelBtn').onclick = closeCleanSettingsV2;
+
+    document.getElementById('v2SaveBtn').onclick = function() {
+      const fullName = document.getElementById('v2Name').value.trim() || 'Ice';
+      const rawHandle = document.getElementById('v2Handle').value.trim() || 'ice';
+      const handle = rawHandle.replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '') || 'ice';
+
+      localStorage.setItem('ice_user_profile', JSON.stringify({
+        fullName: fullName,
+        handle: handle,
+        customHandle: true
+      }));
+
+      if (typeof renderUserProfile === 'function') renderUserProfile();
+      if (typeof renderTraderPassport === 'function') renderTraderPassport();
+      closeCleanSettingsV2();
+    };
+  }
+
+  // Удаляем старое конфликтующее окно, если оно осталось в DOM
+  const oldSm = document.getElementById('profileSettingsModal');
+  if (oldSm) oldSm.remove();
+
+  const p = getProfileData();
+  document.getElementById('v2Name').value = p.fullName;
+  document.getElementById('v2Handle').value = p.handle.replace(/^@+/, '');
+  updateThemeChipsUI();
+
+  modal.style.setProperty('display', 'flex', 'important');
+  modal.style.setProperty('z-index', '3900', 'important');
+  modal.classList.add('open');
+}
+
+function closeCleanSettingsV2() {
+  const modal = document.getElementById('iceSettingsV2');
+  if (modal) {
+    modal.classList.remove('open');
+    modal.style.setProperty('display', 'none', 'important');
+  }
+}
+
+// Перехватываем клик по пункту "Settings" в выпадающем меню профиля
+document.addEventListener('click', function(e) {
+  const btn = e.target.closest('.pp-menu-item');
+  if (btn && btn.textContent.trim().includes('Settings')) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    openCleanSettingsV2();
+  }
+}, true);
+// =========================================================
+// ОБНОВЛЁННОЕ ОКНО HELP & FEEDBACK (ГАЙД + ИДЕИ ПО УЛУЧШЕНИЮ)
+// =========================================================
+function getFeedbackIdeas() {
+  try { return JSON.parse(localStorage.getItem('ice_feedback_ideas') || '[]'); } catch (e) { return []; }
+}
+
+function addFeedbackIdea() {
+  const inp = document.getElementById('hfIdeaInput');
+  if (!inp) return;
+  const text = inp.value.trim();
+  if (!text) return;
+  const list = getFeedbackIdeas();
+  list.unshift({ id: 'fb_' + Date.now(), text: text, date: new Date().toLocaleDateString() });
+  localStorage.setItem('ice_feedback_ideas', JSON.stringify(list));
+  inp.value = '';
+  renderFeedbackIdeas();
+}
+
+function deleteFeedbackIdea(id) {
+  const next = getFeedbackIdeas().filter(i => i.id !== id);
+  localStorage.setItem('ice_feedback_ideas', JSON.stringify(next));
+  renderFeedbackIdeas();
+}
+
+function renderFeedbackIdeas() {
+  const box = document.getElementById('hfIdeasList');
+  if (!box) return;
+  const list = getFeedbackIdeas();
+  if (!list.length) {
+    box.innerHTML = '<div class="sub-hint" style="text-align:center;padding:6px 0;">Список идей пуст. Запишите сюда, что хотите улучшить в журнале.</div>';
+    return;
+  }
+  box.innerHTML = list.map(item =>
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#0b0d14;border:1px solid #1e2333;border-radius:9px;">' +
+      '<div style="min-width:0;flex:1;">' +
+        '<div style="font-size:12px;color:#f3f4f8;">' + item.text + '</div>' +
+        '<div style="font-size:10px;color:var(--text-muted);">' + item.date + '</div>' +
+      '</div>' +
+      '<button type="button" class="btn-del" onclick="deleteFeedbackIdea(\'' + item.id + '\')">✕</button>' +
+    '</div>'
+  ).join('');
+}
+
+openHelpModal = function() {
+  closeProfileMenu();
+  const hm = document.getElementById('helpModal');
+  if (!hm) return;
+
+  hm.innerHTML =
+    '<div class="modal trade-sheet-modal" style="max-width:450px;" onclick="event.stopPropagation()">' +
+      '<div class="ts-topbar">' +
+        '<button type="button" class="ts-circle-btn" onclick="closeHelpModal()">‹</button>' +
+        '<h3>Справка и идеи</h3>' +
+        '<button type="button" class="ts-circle-btn" onclick="closeHelpModal()">✕</button>' +
+      '</div>' +
+      '<div class="ts-body">' +
+        '<div class="ts-card" style="margin-bottom:10px;">' +
+          '<div class="ts-sec-title">Быстрые возможности ICE JOURNAL</div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px;font-size:12px;color:#cbd5e1;">' +
+            '<div><b style="color:#a29bfe;">• Формула Notion:</b> впишите <b>Риск (%)</b> и <b>R:R</b> — результат в % посчитается автоматически, отдельно от $.</div>' +
+            '<div><b style="color:#34d399;">• Проп-лимиты:</b> выберите свой счёт в сделке, и шкалы цели и просадок обновятся сами.</div>' +
+            '<div><b style="color:#60a5fa;">• Жесты на телефоне:</b> свайп от левого края экрана открывает меню, а кнопка <b>Виджеты</b> меняет порядок плиток.</div>' +
+            '<div><b style="color:#fbbf24;">• Перенос базы:</b> в разделе <b>Settings</b> можно вставить JSON-код со сделками или скачать бэкап.</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="ts-card">' +
+          '<div class="ts-sec-title">Заметки по доработке журнала</div>' +
+          '<div style="display:flex;gap:8px;margin-bottom:10px;">' +
+            '<input type="text" id="hfIdeaInput" placeholder="Записать идею или баг..." style="flex:1;height:38px;" onkeydown="if(event.key===\'Enter\'){event.preventDefault();addFeedbackIdea();}" />' +
+            '<button type="button" class="btn-add-trade btn-inline" style="height:38px;padding:0 14px;" onclick="addFeedbackIdea()">+</button>' +
+          '</div>' +
+          '<div id="hfIdeasList" style="display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto;"></div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  renderFeedbackIdeas();
+  hm.style.setProperty('display', 'flex', 'important');
+  hm.classList.add('open');
+};
+
+closeHelpModal = function() {
+  const hm = document.getElementById('helpModal');
+  if (hm) {
+    hm.classList.remove('open');
+    hm.style.setProperty('display', 'none', 'important');
+  }
+};
+// =========================================================
+// КЛУБНАЯ КАРТА РЕЗИДЕНТА ICE CLUB PRO (ВМЕСТО ЗАГЛУШКИ ТАРИФА)
+// =========================================================
+openPlanModal = function() {
+  closeProfileMenu();
+  const pm = document.getElementById('planModal');
+  if (!pm) return;
+
+  const p = getProfileData();
+  const totalTrades = rawTrades.length;
+  const totalShots = rawTrades.reduce((s, t) => s + (Array.isArray(t.photos) ? t.photos.length : 0), 0);
+  const totalAccounts = getPropAccounts().length;
+  const allPlans = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  const totalPlans = Object.values(allPlans).reduce((s, v) => s + (Array.isArray(v) ? v.length : 1), 0);
+
+  pm.innerHTML =
+    '<div class="modal trade-sheet-modal" style="max-width:450px;" onclick="event.stopPropagation()">' +
+      '<div class="ts-topbar">' +
+        '<button type="button" class="ts-circle-btn" onclick="closePlanModal()">‹</button>' +
+        '<h3>ICE CLUB PRO</h3>' +
+        '<button type="button" class="ts-circle-btn" onclick="closePlanModal()">✕</button>' +
+      '</div>' +
+      '<div class="ts-body">' +
+        '<!-- Клубная карта резидента -->' +
+        '<div style="background:linear-gradient(135deg, #1d1538 0%, #111526 55%, #0d1926 100%);border:1px solid rgba(139,92,246,0.5);border-radius:16px;padding:18px;margin-bottom:10px;position:relative;overflow:hidden;box-shadow:0 12px 32px rgba(108,92,231,0.28);">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">' +
+            '<span style="font-weight:800;font-size:13px;letter-spacing:1.2px;color:#c4b5fd;">ICE CLUB · MEMBER PASS</span>' +
+            '<span class="tag-dir tag-long" style="font-size:10px;padding:3px 8px;">PRO UNLIMITED</span>' +
+          '</div>' +
+          '<div style="font-size:19px;font-weight:800;color:#fff;margin-bottom:2px;">' + p.fullName + '</div>' +
+          '<div style="font-size:12px;color:#94a3b8;margin-bottom:14px;">@' + p.handle.replace(/^@+/, '') + ' · Lifetime Access</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:rgba(8,10,16,0.55);border:1px solid rgba(255,255,255,0.06);border-radius:11px;padding:9px 6px;text-align:center;">' +
+            '<div><div style="font-size:14px;font-weight:800;color:#fff;">' + totalTrades + '</div><div style="font-size:9.5px;color:var(--text-muted);">Сделок</div></div>' +
+            '<div><div style="font-size:14px;font-weight:800;color:#fff;">' + totalAccounts + '</div><div style="font-size:9.5px;color:var(--text-muted);">Счетов</div></div>' +
+            '<div><div style="font-size:14px;font-weight:800;color:#fff;">' + totalPlans + '</div><div style="font-size:9.5px;color:var(--text-muted);">Планов</div></div>' +
+            '<div><div style="font-size:14px;font-weight:800;color:#fff;">' + totalShots + '</div><div style="font-size:9.5px;color:var(--text-muted);">Скринов</div></div>' +
+          '</div>' +
+        '</div>' +
+
+        '<!-- Включённые PRO-инструменты -->' +
+        '<div class="ts-card">' +
+          '<div class="ts-sec-title">Активные модули платформы</div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px;font-size:12px;color:#e2e6f3;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;"><span>✓ Облачная синхронизация Supabase</span><span class="c-green" style="font-size:11px;font-weight:600;">Включено</span></div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;"><span>✓ Безлимит проп-счетов и лимитов</span><span class="c-green" style="font-size:11px;font-weight:600;">Включено</span></div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;"><span>✓ Zella Score и конструктор виджетов</span><span class="c-green" style="font-size:11px;font-weight:600;">Включено</span></div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;"><span>✓ Календарь сессий и макро-новости</span><span class="c-green" style="font-size:11px;font-weight:600;">Включено</span></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  pm.style.setProperty('display', 'flex', 'important');
+  pm.classList.add('open');
+};
+
+closePlanModal = function() {
+  const pm = document.getElementById('planModal');
+  if (pm) {
+    pm.classList.remove('open');
+    pm.style.setProperty('display', 'none', 'important');
+  }
+};
 
 
 

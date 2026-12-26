@@ -426,40 +426,7 @@
         </div>
         <div class="cal-days" id="dpCalDaysGrid"></div>
       </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <div style="font-size:16px;font-weight:700;">План дня</div>
-            <div class="sub-hint">Определение направления (Bias), ключевых зон ликвидности и сценария</div>
-          </div>
-          <input type="date" id="planDate" onchange="onPlanDateInputChanged()" />
-        </div>
-        <div class="form-grid">
-          <div class="form-group">
-            <label>Daily Bias</label>
-            <select id="planBias">
-              <option value="Bullish (Лонг)">Bullish (Лонг)</option>
-              <option value="Bearish (Шорт)">Bearish (Шорт)</option>
-              <option value="Neutral / Range">Neutral / Range</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Ключевые зоны / POI</label>
-            <input type="text" id="planPoi" placeholder="H4 FVG, BSL Лондона, PDL..." />
-          </div>
-          <div class="form-group full">
-            <label>Основной сценарий и условия входа</label>
-            <textarea id="planScenario" rows="5" placeholder="Жду снятие ликвидности Азии и слом структуры на M15..."></textarea>
-          </div>
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="btn-add-trade btn-inline" onclick="saveDayPlan()">Сохранить план дня</button>
-        </div>
-      </div>
-    </div>
-
-
+      
     <!-- VIEW: ПРАВИЛА -->
     <div class="content view-section" id="view-rules">
       <div class="card">
