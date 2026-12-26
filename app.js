@@ -2177,6 +2177,75 @@ switchTab = function(tab, el) {
     btn.classList.toggle('active', btn.dataset.tab === tab);
   });
 };
+// =========================================================
+// ГАРАНТИРОВАННАЯ РАБОТА ОКНА ДОБАВЛЕНИЯ ПРОП-СЧЁТА
+// =========================================================
+function ensurePropModalExists() {
+  if (document.getElementById('propModal')) return;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'overlay';
+  wrap.id = 'propModal';
+  wrap.onclick = closePropModal;
+  wrap.innerHTML =
+    '<div class="modal" style="max-width:440px;" onclick="event.stopPropagation()">' +
+      '<div class="modal-head">' +
+        '<h3 id="propModalTitle">Новый проп-счёт</h3>' +
+        '<button type="button" class="btn-del close-x" onclick="closePropModal()">✕</button>' +
+      '</div>' +
+      '<form id="propForm" onsubmit="savePropAccount(event)">' +
+        '<input type="hidden" id="pEditId" />' +
+        '<div class="form-grid">' +
+          '<div class="form-group full"><label>Название счёта (как в сделках) *</label><input type="text" id="pName" placeholder="Например: Funded 100K" required /></div>' +
+          '<div class="form-group"><label>Стартовый баланс ($) *</label><input type="number" step="any" id="pSize" value="100000" required /></div>' +
+          '<div class="form-group"><label>Тип / Этап</label><select id="pPhase"><option value="Phase 1">Phase 1</option><option value="Phase 2">Phase 2</option><option value="Funded">Funded</option><option value="Personal">Личный счёт</option></select></div>' +
+          '<div class="form-group"><label>Цель прибыли (%)</label><input type="number" step="any" id="pTargetPct" value="8" /></div>' +
+          '<div class="form-group"><label>Макс. общая просадка (%)</label><input type="number" step="any" id="pMaxDdPct" value="10" /></div>' +
+          '<div class="form-group full"><label>Макс. дневная просадка (%)</label><input type="number" step="any" id="pDailyDdPct" value="5" /></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button type="button" class="pill-btn" onclick="closePropModal()">Отмена</button>' +
+          '<button type="submit" class="btn-add-trade btn-inline">Сохранить счёт</button>' +
+        '</div>' +
+      '</form>' +
+    '</div>';
+  document.body.appendChild(wrap);
+}
+
+openPropModal = function(editId) {
+  ensurePropModalExists();
+  const modal = document.getElementById('propModal');
+  if (!modal) return;
+
+  if (editId) {
+    const acc = getPropAccounts().find(a => String(a.id) === String(editId));
+    if (acc) {
+      document.getElementById('propModalTitle').textContent = 'Редактировать счёт';
+      document.getElementById('pEditId').value = acc.id;
+      document.getElementById('pName').value = acc.name;
+      document.getElementById('pSize').value = acc.size;
+      document.getElementById('pPhase').value = acc.phase || 'Funded';
+      document.getElementById('pTargetPct').value = acc.targetPct ?? 8;
+      document.getElementById('pMaxDdPct').value = acc.maxDdPct ?? 10;
+      document.getElementById('pDailyDdPct').value = acc.dailyDdPct ?? 5;
+    }
+  } else {
+    document.getElementById('propModalTitle').textContent = 'Новый проп-счёт';
+    document.getElementById('propForm')?.reset();
+    document.getElementById('pEditId').value = '';
+  }
+
+  modal.style.display = 'flex';
+  modal.classList.add('open');
+};
+
+closePropModal = function() {
+  const modal = document.getElementById('propModal');
+  if (modal) {
+    modal.classList.remove('open');
+    modal.style.display = 'none';
+  }
+};
 
 
 
