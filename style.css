@@ -1585,3 +1585,18 @@ select option {
     box-shadow: 0 4px 16px rgba(108, 92, 231, 0.5) !important;
   }
 }
+@media (max-width: 820px) {
+  .topbar {
+    display: block !important;
+    padding: 9px 14px !important;
+  }
+  .topbar-head-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+  }
+  .mob-top-actions {
+    margin-left: auto !important;
+  }
+}
