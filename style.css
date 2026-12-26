@@ -2498,3 +2498,15 @@ select, select option {
 #tradeDrawerBackdrop .sheet-dd-wrap {
   margin: 0 !important;
 }
+/* Массовое выделение и удаление сделок в таблице All Trades */
+.trade-chk {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--purple);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+tr.trade-row-selected {
+  background: rgba(108, 92, 231, 0.16) !important;
+}

@@ -195,29 +195,37 @@
       <div class="dash-grid" id="dashGrid"></div>
     </div>
 
-    <!-- VIEW: TRADE VIEW -->
+        <!-- VIEW: TRADE VIEW -->
     <div class="content view-section" id="view-trades">
       <div class="card">
-        <div class="card-header">
+        <div class="card-header" style="flex-wrap:wrap;gap:10px;">
           <div>
             <div>All Trades</div>
             <div class="sub-hint">Полный журнал всех закрытых и активных позиций</div>
           </div>
-          <button class="pill-btn btn-ai" onclick="openTradeModal()">+ Add Trade</button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="pill-btn btn-danger-outline" id="btnBulkDeleteTrades" style="display:none;" onclick="bulkDeleteSelectedTrades()">
+              Удалить выбранные (<span id="bulkSelectedCount">0</span>)
+            </button>
+            <button class="pill-btn btn-ai" onclick="openTradeModal()">+ Add Trade</button>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
+                <th style="width:34px;text-align:center;">
+                  <input type="checkbox" id="selectAllTradesChk" onchange="toggleSelectAllTrades(this)" title="Выбрать все" />
+                </th>
                 <th>Date</th>
                 <th>Pair</th>
                 <th>Dir</th>
                 <th>Account</th>
                 <th>Session</th>
                 <th>Setup</th>
-                <th>Risk ($)</th>
+                <th>Risk (%)</th>
                 <th>R:R</th>
-                <th>Net P&L ($)</th>
+                <th>Result</th>
                 <th>Note</th>
                 <th></th>
               </tr>
@@ -227,6 +235,7 @@
         </div>
       </div>
     </div>
+
 
     <!-- VIEW: NEWS & SESSIONS -->
     <div class="content view-section" id="view-news">

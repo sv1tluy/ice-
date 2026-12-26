@@ -2001,6 +2001,108 @@ async function handleImportTradesText() {
     if (st) st.innerHTML = '<span class="c-red">Ошибка формата JSON: ' + err.message + '</span>';
   }
 }
+// =========================================================
+// МАССОВОЕ ВЫДЕЛЕНИЕ И УДАЛЕНИЕ СДЕЛОК (ALL TRADES)
+// =========================================================
+var selectedTradeIds = new Set();
+
+function updateBulkDeleteBar() {
+  const btn = document.getElementById('btnBulkDeleteTrades');
+  const cnt = document.getElementById('bulkSelectedCount');
+  const masterChk = document.getElementById('selectAllTradesChk');
+  const totalChks = document.querySelectorAll('.row-trade-chk').length;
+
+  if (cnt) cnt.textContent = selectedTradeIds.size;
+  if (btn) btn.style.display = selectedTradeIds.size > 0 ? 'inline-flex' : 'none';
+  if (masterChk) {
+    masterChk.checked = totalChks > 0 && selectedTradeIds.size === totalChks;
+    masterChk.indeterminate = selectedTradeIds.size > 0 && selectedTradeIds.size < totalChks;
+  }
+}
+
+function toggleRowTradeSelect(id, chkEl) {
+  const strId = String(id);
+  if (chkEl.checked) selectedTradeIds.add(strId);
+  else selectedTradeIds.delete(strId);
+
+  const tr = chkEl.closest('tr');
+  if (tr) tr.classList.toggle('trade-row-selected', chkEl.checked);
+  updateBulkDeleteBar();
+}
+
+function toggleSelectAllTrades(masterChk) {
+  const chks = document.querySelectorAll('.row-trade-chk');
+  selectedTradeIds.clear();
+  chks.forEach(chk => {
+    chk.checked = masterChk.checked;
+    const tr = chk.closest('tr');
+    if (tr) tr.classList.toggle('trade-row-selected', masterChk.checked);
+    if (masterChk.checked) selectedTradeIds.add(String(chk.dataset.id));
+  });
+  updateBulkDeleteBar();
+}
+
+async function bulkDeleteSelectedTrades() {
+  const count = selectedTradeIds.size;
+  if (count === 0) return;
+  if (!confirm('Удалить выбранные сделки (' + count + ' шт.)? Это действие нельзя отменить.')) return;
+
+  const idsToDelete = Array.from(selectedTradeIds);
+
+  if (isDemo || !sb || !currentUser) {
+    rawTrades = rawTrades.filter(t => !selectedTradeIds.has(String(t.id)));
+    selectedTradeIds.clear();
+    updateFilters();
+    renderAll();
+    return;
+  }
+
+  const { error } = await sb.from('trades').delete().in('id', idsToDelete);
+  if (error) {
+    alert('Ошибка массового удаления: ' + error.message);
+    return;
+  }
+
+  selectedTradeIds.clear();
+  await loadTrades();
+}
+
+// Обновляем рендер таблицы All Trades, добавляя колонку с чекбоксами
+const _bulkBaseRenderTables = renderTables;
+renderTables = function(trades) {
+  _bulkBaseRenderTables(trades);
+  const sorted = [...trades].reverse();
+  const allBody = document.getElementById('allTradesBody');
+  if (!allBody) return;
+
+  // Убираем из выделения ID, которых уже нет в текущем списке
+  const validIds = new Set(sorted.map(t => String(t.id)));
+  selectedTradeIds.forEach(id => { if (!validIds.has(id)) selectedTradeIds.delete(id); });
+
+  allBody.innerHTML = sorted.map(t => {
+    const ret = Number(t.ret);
+    const isSel = selectedTradeIds.has(String(t.id));
+    const cleanNote = (t.note || '').replace(/\s*\[PCT:[+-]?\d+(?:\.\d+)?\]/g, '').trim();
+    return '<tr class="' + (isSel ? 'trade-row-selected' : '') + '" onclick="openTradeDrawer(\'' + t.id + '\')">' +
+      '<td style="text-align:center;" onclick="event.stopPropagation();">' +
+        '<input type="checkbox" class="trade-chk row-trade-chk" data-id="' + t.id + '" ' + (isSel ? 'checked' : '') + ' onchange="toggleRowTradeSelect(\'' + t.id + '\', this)" />' +
+      '</td>' +
+      '<td>' + t.date + '</td>' +
+      '<td><b>' + t.pair + '</b></td>' +
+      '<td><span class="tag-dir ' + (t.dir === 'Short' ? 'tag-short' : 'tag-long') + '">' + (t.dir || 'Long') + '</span></td>' +
+      '<td>' + (t.account || 'Main') + '</td>' +
+      '<td>' + (t.session || '—') + '</td>' +
+      '<td>' + (t.setup || '—') + '</td>' +
+      '<td>' + (t.risk ? t.risk + '%' : '—') + '</td>' +
+      '<td>' + (t.rr ? t.rr + 'R' : '—') + '</td>' +
+      '<td class="' + (ret >= 0 ? 'c-green' : 'c-red') + '"><b>' + fmtExact(ret, true) + '</b></td>' +
+      '<td style="color:var(--text-muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (cleanNote || '—') + '</td>' +
+      '<td><button class="btn-del" onclick="event.stopPropagation(); deleteTrade(\'' + t.id + '\')">✕</button></td>' +
+    '</tr>';
+  }).join('');
+
+  updateBulkDeleteBar();
+};
 
 
 
