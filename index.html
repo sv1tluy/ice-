@@ -45,6 +45,13 @@
           <span class="nav-txt">Dashboard</span>
         </span>
       </li>
+            <li class="nav-item" onclick="switchTab('mt5', this)">
+        <span class="nav-left">
+          <svg class="nav-svg" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          <span class="nav-txt">Подключение MT5</span>
+        </span>
+      </li>
+
       <li class="nav-item" onclick="switchTab('trades', this)" title="Trade View">
         <span class="nav-left">
           <svg class="nav-svg" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
@@ -82,6 +89,55 @@
         </span>
       </li>
     </ul>
+
+     <!-- VIEW: ПОДКЛЮЧЕНИЕ MT5 (ВХОД ПО ЛОГИНУ И ИНВЕСТ-ПАРОЛЮ) -->
+    <div class="content view-section" id="view-mt5">
+      <div class="card">
+        <div class="card-header" style="flex-wrap:wrap;gap:10px;">
+          <div>
+            <div style="font-size:16px;font-weight:700;">Подключение MetaTrader 5</div>
+            <div class="sub-hint">Автоматическая синхронизация сделок по логину и паролю инвестора (только чтение)</div>
+          </div>
+          <span class="stat-pill" id="mt5PageStatusBadge">Не подключено</span>
+        </div>
+
+        <div class="form-grid" style="margin-bottom:14px;">
+          <div class="form-group">
+            <label>Счёт в журнале *</label>
+            <select id="mt5PageAccSelect" onchange="loadMt5PageFields()"></select>
+          </div>
+          <div class="form-group">
+            <label>Логин счёта MT5 *</label>
+            <input type="text" id="mt5PageLogin" placeholder="Например: 51049281" />
+          </div>
+          <div class="form-group">
+            <label>Investor Password (пароль инвестора) *</label>
+            <input type="password" id="mt5PagePass" placeholder="Только пароль для просмотра" />
+          </div>
+          <div class="form-group">
+            <label>Сервер брокера *</label>
+            <input type="text" id="mt5PageServer" placeholder="Например: FTMO-Server3" />
+          </div>
+        </div>
+
+        <div id="mt5PageMsg" class="sub-hint" style="margin-bottom:14px;"></div>
+
+        <div class="mt5-actions-row">
+          <button type="button" class="btn-add-trade btn-inline" onclick="connectAndSyncMt5ByLogin()">↻ Подключить и синхронизировать</button>
+          <button type="button" class="pill-btn btn-danger-outline" onclick="disconnectMt5Page()">Отключить счёт</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span>Безопасность подключения</span></div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;color:#cbd5e1;line-height:1.5;">
+          <div><b>• Только чтение (Read-Only):</b> используйте исключительно <b>Investor Password</b> из терминала MT5 — он не даёт доступа к открытию или закрытию сделок.</div>
+          <div><b>• Где посмотреть сервер:</b> в терминале MT5 откройте окно «Навигатор» → «Счета» — там указан ваш номер логина и точное имя сервера брокера.</div>
+        </div>
+      </div>
+    </div>
+
+
 
     <!-- Profile Trigger & Popover -->
     <div class="sidebar-footer">
@@ -426,7 +482,7 @@
         </div>
         <div class="cal-days" id="dpCalDaysGrid"></div>
       </div>
-      
+
     <!-- VIEW: ПРАВИЛА -->
     <div class="content view-section" id="view-rules">
       <div class="card">

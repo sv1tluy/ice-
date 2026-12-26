@@ -4135,6 +4135,498 @@ closePlanModal = function() {
     pm.style.setProperty('display', 'none', 'important');
   }
 };
+// =========================================================
+// ПОДКЛЮЧЕНИЕ MT5 (METAAPI AUTO-SYNC) В ПРОП-СЧЕТАХ
+// =========================================================
+function getMt5Configs() {
+  try { return JSON.parse(localStorage.getItem('ice_mt5_configs') || '{}'); } catch (e) { return {}; }
+}
+
+function saveMt5ConfigForAccount(accId, cfg) {
+  const all = getMt5Configs();
+  if (!cfg || (!cfg.token && !cfg.accountId)) delete all[accId];
+  else all[accId] = cfg;
+  localStorage.setItem('ice_mt5_configs', JSON.stringify(all));
+}
+
+function openMt5Modal(accId) {
+  const acc = getPropAccounts().find(a => String(a.id) === String(accId));
+  if (!acc) return;
+
+  let modal = document.getElementById('mt5ConnectModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.className = 'overlay';
+    modal.id = 'mt5ConnectModal';
+    modal.onclick = closeMt5Modal;
+    modal.innerHTML =
+      '<div class="modal trade-sheet-modal" style="max-width:440px;" onclick="event.stopPropagation()">' +
+        '<div class="ts-topbar">' +
+          '<button type="button" class="ts-circle-btn" id="mt5CloseLeft">‹</button>' +
+          '<div style="text-align:center;">' +
+            '<h3>MT5 Auto-Sync</h3>' +
+            '<div class="sub-hint" id="mt5ModalAccName" style="font-size:10.5px;"></div>' +
+          '</div>' +
+          '<button type="button" class="ts-circle-btn" id="mt5CloseRight">✕</button>' +
+        '</div>' +
+        '<div class="ts-body">' +
+          '<div class="ts-card" style="margin-bottom:10px;font-size:12px;color:#cbd5e1;line-height:1.45;">' +
+            '<b>Как подключить счёт за 1 минуту:</b><br>' +
+            '1. Зайдите на <a href="https://metaapi.cloud" target="_blank" style="color:#818cf8;">app.metaapi.cloud</a>, нажмите <b>New Account</b> и введите номер счёта MT5, сервер брокера и <b>Investor Password</b> (только чтение).<br>' +
+            '2. Скопируйте <b>Account ID</b> и <b>API Token</b> и вставьте ниже.' +
+          '</div>' +
+          '<form id="mt5ConfigForm" class="ts-card">' +
+            '<input type="hidden" id="mt5TargetAccId" />' +
+            '<div class="form-grid form-grid-1">' +
+              '<div class="form-group">' +
+                '<label>MetaApi Account ID *</label>' +
+                '<input type="text" id="mt5InpAccountId" placeholder="Например: 8f3a12b4-..." required />' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label>MetaApi API Token *</label>' +
+                '<input type="password" id="mt5InpToken" placeholder="Вставьте ваш JWT токен..." required />' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label>Регион сервера MetaApi</label>' +
+                '<select id="mt5InpRegion" style="display:block !important;width:100%;height:38px;background:#0b0d14;border:1px solid #222638;border-radius:10px;color:#f3f4f8;padding:0 10px;">' +
+                  '<option value="new-york">New York (default)</option>' +
+                  '<option value="london">London</option>' +
+                  '<option value="singapore">Singapore</option>' +
+                '</select>' +
+              '</div>' +
+            '</div>' +
+            '<div id="mt5SyncStatusMsg" class="sub-hint" style="margin-top:10px;"></div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:12px;">' +
+              '<button type="button" class="ts-btn-cancel" style="height:40px;" onclick="disconnectMt5Account()">Отключить</button>' +
+              '<button type="submit" class="ts-btn-save" style="height:40px;">↻ Сохранить и синк</button>' +
+            '</div>' +
+          '</form>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+
+    document.getElementById('mt5CloseLeft').onclick = closeMt5Modal;
+    document.getElementById('mt5CloseRight').onclick = closeMt5Modal;
+
+    document.getElementById('mt5ConfigForm').onsubmit = async function(e) {
+      e.preventDefault();
+      const targetId = document.getElementById('mt5TargetAccId').value;
+      const cfg = {
+        accountId: document.getElementById('mt5InpAccountId').value.trim(),
+        token: document.getElementById('mt5InpToken').value.trim(),
+        region: document.getElementById('mt5InpRegion').value || 'new-york'
+      };
+      saveMt5ConfigForAccount(targetId, cfg);
+      renderPropAccounts();
+      await syncMt5Account(targetId, true);
+    };
+  }
+
+  const saved = getMt5Configs()[accId] || {};
+  document.getElementById('mt5TargetAccId').value = accId;
+  document.getElementById('mt5ModalAccName').textContent = 'Счёт в журнале: ' + acc.name;
+  document.getElementById('mt5InpAccountId').value = saved.accountId || '';
+  document.getElementById('mt5InpToken').value = saved.token || '';
+  document.getElementById('mt5InpRegion').value = saved.region || 'new-york';
+  document.getElementById('mt5SyncStatusMsg').textContent = saved.lastSync ? ('Последний синк: ' + saved.lastSync) : '';
+
+  modal.style.setProperty('display', 'flex', 'important');
+  modal.style.setProperty('z-index', '3700', 'important');
+  modal.classList.add('open');
+}
+
+function closeMt5Modal() {
+  const modal = document.getElementById('mt5ConnectModal');
+  if (modal) {
+    modal.classList.remove('open');
+    modal.style.setProperty('display', 'none', 'important');
+  }
+}
+
+function disconnectMt5Account() {
+  const targetId = document.getElementById('mt5TargetAccId').value;
+  if (!confirm('Отключить автосинхронизацию MT5 от этого счёта?')) return;
+  saveMt5ConfigForAccount(targetId, null);
+  renderPropAccounts();
+  closeMt5Modal();
+}
+
+// Определение торговой сессии по времени закрытия сделки (UTC)
+function detectSessionByUtcHour(utcHour) {
+  if (utcHour >= 0 && utcHour < 8) return 'Asia';
+  if (utcHour >= 8 && utcHour < 13) return 'London';
+  if (utcHour >= 13 && utcHour < 21) return 'New York';
+  return 'Sydney';
+}
+
+// Загрузка закрытых сделок из MT5 через MetaApi REST API
+async function syncMt5Account(accId, fromModal) {
+  const acc = getPropAccounts().find(a => String(a.id) === String(accId));
+  const cfg = getMt5Configs()[accId];
+  const stEl = document.getElementById('mt5SyncStatusMsg');
+
+  if (!acc || !cfg || !cfg.token || !cfg.accountId) {
+    openMt5Modal(accId);
+    return;
+  }
+
+  if (stEl) stEl.textContent = 'Подключение к серверу MT5...';
+
+  try {
+    // Запрашиваем историю сделок за последние 90 дней
+    const endIso = new Date(Date.now() + 86400000).toISOString();
+    const startIso = new Date(Date.now() - 90 * 86400000).toISOString();
+    const baseUrl = 'https://mt-client-api-v1.' + (cfg.region || 'new-york') + '.agiliumtrade.ai';
+    const url = baseUrl + '/users/current/accounts/' + encodeURIComponent(cfg.accountId) +
+      '/history-deals/time/' + encodeURIComponent(startIso) + '/' + encodeURIComponent(endIso);
+
+    const resp = await fetch(url, {
+      headers: { 'auth-token': cfg.token, 'Accept': 'application/json' }
+    });
+
+    if (!resp.ok) {
+      const errTxt = await resp.text();
+      throw new Error('HTTP ' + resp.status + ': ' + errTxt.slice(0, 90));
+    }
+
+    const deals = await resp.json();
+    if (!Array.isArray(deals)) throw new Error('Некорректный ответ от MetaApi');
+
+    // Собираем уже загруженные MT5 тикеты, чтобы не создавать дубликаты
+    const existingTickets = new Set();
+    rawTrades.forEach(t => {
+      const m = (t.note || '').match(/\[MT5:([^\]]+)\]/);
+      if (m) existingTickets.add(m[1]);
+    });
+
+    const size = Number(acc.size) || 100000;
+    const newTrades = [];
+
+    deals.forEach(d => {
+      // Берём только закрывающие сделки по позициям (DEAL_ENTRY_OUT / DEAL_ENTRY_INOUT)
+      const entryType = d.entryType || '';
+      const dealType = d.type || '';
+      if (!entryType.includes('OUT')) return;
+      if (!dealType.includes('BUY') && !dealType.includes('SELL')) return;
+
+      const ticketId = String(d.positionId || d.id);
+      if (existingTickets.has(ticketId)) return;
+      existingTickets.add(ticketId);
+
+      // Чистый финансовый результат = profit + swap + commission
+      const netUsd = +((Number(d.profit || 0) + Number(d.swap || 0) + Number(d.commission || 0))).toFixed(2);
+      const pctVal = +((netUsd / size) * 100).toFixed(2);
+
+      const closeTime = d.time ? new Date(d.time) : new Date();
+      const dateStr = !isNaN(closeTime) ? closeTime.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+      const session = !isNaN(closeTime) ? detectSessionByUtcHour(closeTime.getUTCHours()) : 'New York';
+
+      // В MT5 закрывающая сделка типа SELL закрывает позицию BUY (Long)
+      const dir = dealType.includes('SELL') ? 'Long' : 'Short';
+      const pair = String(d.symbol || 'UNKNOWN').replace(/\.pro$|\.raw$|\.m$/i, '').toUpperCase();
+
+      const note = 'MT5 Auto-Sync (Vol: ' + (d.volume || '-') + ')\n[PCT:' + pctVal + '] [MT5:' + ticketId + ']';
+
+      newTrades.push({
+        date: dateStr,
+        pair: pair,
+        dir: dir,
+        ret: netUsd,
+        outcome: netUsd > 0 ? 'Win' : (netUsd < 0 ? 'Loss' : 'BE'),
+        risk: null,
+        rr: null,
+        session: session,
+        setup: 'MT5 Sync',
+        account: acc.name,
+        note: note,
+        photos: []
+      });
+    });
+
+    cfg.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    saveMt5ConfigForAccount(accId, cfg);
+
+    if (newTrades.length === 0) {
+      if (stEl) stEl.innerHTML = '<span class="c-green">Синхронизация завершена: новых сделок нет.</span>';
+      renderPropAccounts();
+      return;
+    }
+
+    if (isDemo || !sb || !currentUser) {
+      newTrades.forEach((t, i) => { t.id = 'mt5_' + Date.now() + '_' + i; });
+      rawTrades = [...rawTrades, ...newTrades];
+      updateFilters();
+      renderAll();
+    } else {
+      const { error } = await sb.from('trades').insert(newTrades);
+      if (error) throw new Error(error.message);
+      await loadTrades();
+    }
+
+    if (stEl) stEl.innerHTML = '<span class="c-green">Загружено ' + newTrades.length + ' новых сделок из MT5!</span>';
+    if (fromModal) setTimeout(closeMt5Modal, 900);
+  } catch (err) {
+    if (stEl) stEl.innerHTML = '<span class="c-red">Ошибка MT5: ' + err.message + '</span>';
+    else alert('Ошибка синхронизации MT5: ' + err.message);
+  }
+}
+
+// Добавляем кнопки "MT5" и "↻ Синк" прямо в шапку каждой карточки проп-счёта
+const _mt5PrevRenderPropAccounts = renderPropAccounts;
+renderPropAccounts = function() {
+  _mt5PrevRenderPropAccounts();
+  const accs = getPropAccounts();
+  const cfgs = getMt5Configs();
+  const cards = document.querySelectorAll('#propAccountsGrid .prop-card');
+
+  cards.forEach((card, idx) => {
+    const acc = accs[idx];
+    if (!acc) return;
+    const headerRow = card.firstElementChild;
+    if (!headerRow || headerRow.querySelector('.mt5-sync-pill')) return;
+
+    const isLinked = Boolean(cfgs[acc.id] && cfgs[acc.id].token);
+    const actionsBox = headerRow.lastElementChild;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mt5-sync-pill' + (isLinked ? ' connected' : '');
+    btn.style.marginRight = '6px';
+    btn.innerHTML = isLinked
+      ? '<span class="mt5-dot"></span><span>↻ MT5</span>'
+      : '<span>+ MT5</span>';
+    btn.title = isLinked ? 'Синхронизировать сделки с MT5 (долгий клик / Edit — настройки)' : 'Подключить счёт MT5';
+
+    btn.onclick = function() {
+      if (isLinked) syncMt5Account(acc.id, false);
+      else openMt5Modal(acc.id);
+    };
+
+    // Правый клик или двойной клик открывает настройки токена MT5
+    btn.oncontextmenu = function(e) {
+      e.preventDefault();
+      openMt5Modal(acc.id);
+    };
+
+    if (actionsBox) actionsBox.insertBefore(btn, actionsBox.firstChild);
+  });
+};
+
+renderPropAccounts();
+// =========================================================
+// ЛОГИКА РАЗДЕЛА "ПОДКЛЮЧЕНИЕ MT5" В САЙДБАРЕ
+// =========================================================
+function initMt5Page() {
+  const sel = document.getElementById('mt5PageAccSelect');
+  if (!sel) return;
+
+  const accs = getPropAccounts();
+  if (!accs.length) {
+    sel.innerHTML = '<option value="">Сначала создайте счёт в разделе «Счета»</option>';
+    document.getElementById('mt5PageMsg').innerHTML = '<span style="color:#fbbf24;">У вас пока нет созданных счетов. Перейдите в «Счета и проп-лимиты» и добавьте первый счёт.</span>';
+    return;
+  }
+
+  const prevVal = sel.value;
+  sel.innerHTML = accs.map(a => '<option value="' + a.id + '">' + a.name + ' ($' + Number(a.size).toLocaleString() + ')</option>').join('');
+  if (prevVal && accs.some(a => String(a.id) === String(prevVal))) sel.value = prevVal;
+
+  loadMt5PageFields();
+}
+
+function loadMt5PageFields() {
+  const accId = document.getElementById('mt5PageAccSelect')?.value;
+  const badge = document.getElementById('mt5PageStatusBadge');
+  const msg = document.getElementById('mt5PageMsg');
+  if (!accId) return;
+
+  const cfg = getMt5Configs()[accId] || {};
+  document.getElementById('mt5PageAccountId').value = cfg.accountId || '';
+  document.getElementById('mt5PageToken').value = cfg.token || '';
+  document.getElementById('mt5PageRegion').value = cfg.region || 'new-york';
+
+  const isLinked = Boolean(cfg.accountId && cfg.token);
+  if (badge) {
+    badge.textContent = isLinked ? '● Подключено' : 'Не подключено';
+    badge.className = 'stat-pill ' + (isLinked ? 'pos' : '');
+  }
+  if (msg) {
+    msg.textContent = cfg.lastSync ? ('Последняя синхронизация: ' + cfg.lastSync) : '';
+  }
+}
+
+async function saveAndSyncMt5Page() {
+  const accId = document.getElementById('mt5PageAccSelect')?.value;
+  const msg = document.getElementById('mt5PageMsg');
+  if (!accId) {
+    alert('Сначала создайте счёт в разделе «Счета и проп-лимиты»!');
+    return;
+  }
+
+  const accountId = document.getElementById('mt5PageAccountId').value.trim();
+  const token = document.getElementById('mt5PageToken').value.trim();
+  const region = document.getElementById('mt5PageRegion').value || 'new-york';
+
+  if (!accountId || !token) {
+    if (msg) msg.innerHTML = '<span class="c-red">Укажите MetaApi Account ID и API Token.</span>';
+    return;
+  }
+
+  saveMt5ConfigForAccount(accId, { accountId, token, region });
+  loadMt5PageFields();
+  renderPropAccounts();
+
+  if (msg) msg.textContent = 'Синхронизация сделок с MT5...';
+  await syncMt5Account(accId, false);
+  loadMt5PageFields();
+  if (msg) msg.innerHTML = '<span class="c-green">Готово! Синхронизация завершена (' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ').</span>';
+}
+
+function disconnectMt5Page() {
+  const accId = document.getElementById('mt5PageAccSelect')?.value;
+  if (!accId || !confirm('Отключить автосинхронизацию MT5 для выбранного счёта?')) return;
+  saveMt5ConfigForAccount(accId, null);
+  loadMt5PageFields();
+  renderPropAccounts();
+}
+
+// Подключаем заголовок и инициализацию вкладки mt5 в switchTab
+const _mt5PageSwitchTab = switchTab;
+switchTab = function(tab, el) {
+  _mt5PageSwitchTab(tab, el);
+  if (tab === 'mt5') {
+    const h = document.getElementById('pageHeading');
+    if (h) h.textContent = 'Подключение MT5';
+    initMt5Page();
+  }
+};
+// Перенос раздела "Подключение MT5" в основную правую область .main
+(function moveMt5ViewToMain() {
+  const mt5View = document.getElementById('view-mt5');
+  const mainEl = document.querySelector('.main');
+  if (mt5View && mainEl && mt5View.parentElement !== mainEl) {
+    mainEl.appendChild(mt5View);
+  }
+})();
+// =========================================================
+// ПОДКЛЮЧЕНИЕ MT5 ПО ЛОГИНУ, INVESTOR PASSWORD И СЕРВЕРУ
+// =========================================================
+loadMt5PageFields = function() {
+  const accId = document.getElementById('mt5PageAccSelect')?.value;
+  const badge = document.getElementById('mt5PageStatusBadge');
+  const msg = document.getElementById('mt5PageMsg');
+  if (!accId) return;
+
+  const cfg = getMt5Configs()[accId] || {};
+  const loginEl = document.getElementById('mt5PageLogin');
+  const passEl = document.getElementById('mt5PagePass');
+  const srvEl = document.getElementById('mt5PageServer');
+
+  if (loginEl) loginEl.value = cfg.login || '';
+  if (passEl) passEl.value = cfg.password || '';
+  if (srvEl) srvEl.value = cfg.server || '';
+
+  const isLinked = Boolean(cfg.accountId && cfg.token);
+  if (badge) {
+    badge.textContent = isLinked ? '● Подключено' : 'Не подключено';
+    badge.className = 'stat-pill ' + (isLinked ? 'pos' : '');
+  }
+  if (msg) {
+    msg.textContent = cfg.lastSync ? ('Последняя синхронизация: ' + cfg.lastSync) : '';
+  }
+};
+
+async function connectAndSyncMt5ByLogin() {
+  const accId = document.getElementById('mt5PageAccSelect')?.value;
+  const msg = document.getElementById('mt5PageMsg');
+  if (!accId) {
+    alert('Сначала создайте счёт в разделе «Счета и проп-лимиты»!');
+    return;
+  }
+
+  const acc = getPropAccounts().find(a => String(a.id) === String(accId));
+  const login = document.getElementById('mt5PageLogin').value.trim();
+  const password = document.getElementById('mt5PagePass').value.trim();
+  const server = document.getElementById('mt5PageServer').value.trim();
+
+  if (!login || !password || !server) {
+    if (msg) msg.innerHTML = '<span class="c-red">Заполните Логин MT5, Investor Password и Сервер брокера.</span>';
+    return;
+  }
+
+  const masterToken = (window.CONFIG && window.CONFIG.metaApiMasterToken) ? window.CONFIG.metaApiMasterToken.trim() : '';
+  if (!masterToken) {
+    if (msg) msg.innerHTML = '<span style="color:#fbbf24;">Добавьте <b>metaApiMasterToken</b> в файл <b>config.js</b>, чтобы автоматически регистрировать счета по логину и паролю.</span>';
+    return;
+  }
+
+  try {
+    const existingCfg = getMt5Configs()[accId] || {};
+    let metaAccountId = existingCfg.accountId || '';
+    let region = existingCfg.region || 'new-york';
+
+    // Если этот счёт ещё не привязан к MetaApi — создаём и деплоим субаккаунт по логину и инвест-паролю
+    if (!metaAccountId || existingCfg.login !== login || existingCfg.server !== server) {
+      if (msg) msg.textContent = 'Регистрация счёта MT5 на сервере синхронизации...';
+
+      const txId = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+      const provResp = await fetch('https://agiliumtrade.ai', {
+        method: 'POST',
+        headers: {
+          'auth-token': masterToken,
+          'transaction-id': txId,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+          name: (acc ? acc.name : 'ICE') + ' (' + login + ')',
+          type: 'cloud',
+          login: login,
+          password: password,
+          server: server,
+          platform: 'mt5',
+          magic: 0
+        })
+      });
+
+      const provData = await provResp.json();
+      if (!provResp.ok) {
+        throw new Error(provData.message || ('HTTP ' + provResp.status));
+      }
+
+      metaAccountId = provData.id;
+      if (provData.region) region = provData.region;
+
+      // Запускаем терминал в облаке
+      await fetch('https://agiliumtrade.ai' + encodeURIComponent(metaAccountId) + '/deploy', {
+        method: 'POST',
+        headers: { 'auth-token': masterToken }
+      }).catch(() => {});
+
+      if (msg) msg.textContent = 'Ожидание подключения терминала к брокеру (5 сек)...';
+      await new Promise(r => setTimeout(r, 5000));
+    }
+
+    saveMt5ConfigForAccount(accId, {
+      login: login,
+      password: password,
+      server: server,
+      accountId: metaAccountId,
+      token: masterToken,
+      region: region
+    });
+
+    loadMt5PageFields();
+    renderPropAccounts();
+
+    if (msg) msg.textContent = 'Загрузка истории сделок из MT5...';
+    await syncMt5Account(accId, false);
+    loadMt5PageFields();
+    if (msg) msg.innerHTML = '<span class="c-green">Счёт MT5 (' + login + ') подключён и синхронизирован!</span>';
+  } catch (err) {
+    if (msg) msg.innerHTML = '<span class="c-red">Ошибка подключения MT5: ' + err.message + '</span>';
+  }
+}
 
 
 
