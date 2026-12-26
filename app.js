@@ -1984,6 +1984,37 @@ updateDisplayModeBtn = function() {
     mBox.classList.toggle('active', displayMode === 'PCT');
   }
 };
+// --- Финальная полировка мобильной шапки и заголовков ---
+(function polishMobileHeader() {
+  const rightBox = document.querySelector('.mob-top-actions');
+  const oldProfBtn = document.getElementById('mobProfileBtn');
+  if (rightBox && oldProfBtn) {
+    rightBox.appendChild(oldProfBtn);
+  }
+})();
+
+const _prevSwitchTab = switchTab;
+switchTab = function(tab, el) {
+  _prevSwitchTab(tab, el);
+
+  const titles = {
+    dashboard: 'Dashboard',
+    trades: 'Trade View',
+    news: 'News & Sessions',
+    prop: window.innerWidth <= 820 ? 'Счета и лимиты' : 'Счета и проп-лимиты',
+    dayplan: 'План дня',
+    rules: 'Правила',
+    notebook: 'Заметки'
+  };
+  const h = document.getElementById('pageHeading');
+  if (h) h.textContent = titles[tab] || 'Dashboard';
+
+  // Показываем кнопку "Start my day" только на Dashboard
+  const actionBar = document.querySelector('.mob-action-bar');
+  if (actionBar) {
+    actionBar.style.display = (window.innerWidth <= 820 && tab === 'dashboard') ? 'flex' : 'none';
+  }
+};
 
 
 initApp();
