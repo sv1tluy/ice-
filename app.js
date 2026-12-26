@@ -889,15 +889,52 @@ async function renderDrawerShots(trade) {
   if (cnt) cnt.textContent = photos.length;
   const box = document.getElementById('dwShotsList');
   if (!box) return;
-  if (!photos.length) { box.innerHTML = '<div class="sub-hint">Скриншотов пока нет.</div>'; return; }
-  if (isDemo || !sb) { box.innerHTML = '<div class="sub-hint">Доступно в аккаунте Supabase.</div>'; return; }
+  if (!photos.length) {
+    box.innerHTML = '<div class="sub-hint" style="text-align:center;padding:8px 0;">Скриншотов пока нет.</div>';
+    return;
+  }
+  if (isDemo || !sb) {
+    box.innerHTML = '<div class="sub-hint">Доступно в аккаунте Supabase.</div>';
+    return;
+  }
   let html = '';
-  for (const path of photos) {
+  for (let i = 0; i < photos.length; i++) {
+    const path = photos[i];
     const { data } = await sb.storage.from('shots').createSignedUrl(path, 3600);
-    if (data?.signedUrl) html += '<div class="dw-shot-item"><a href="' + data.signedUrl + '" target="_blank"><img src="' + data.signedUrl + '" /></a></div>';
+    if (data?.signedUrl) {
+      html +=
+        '<div class="dw-shot-item">' +
+          '<button type="button" class="shot-del-btn" onclick="deletePhotoFromTrade(' + i + ')" title="Удалить скриншот">✕</button>' +
+          '<a href="' + data.signedUrl + '" target="_blank"><img src="' + data.signedUrl + '" /></a>' +
+        '</div>';
+    }
   }
   box.innerHTML = html || '<div class="sub-hint">Не удалось загрузить фото.</div>';
 }
+
+async function deletePhotoFromTrade(photoIndex) {
+  if (!activeDrawerTrade || isDemo || !sb) return;
+  if (!confirm('Удалить этот скриншот?')) return;
+
+  const photos = Array.isArray(activeDrawerTrade.photos) ? [...activeDrawerTrade.photos] : [];
+  const removedPath = photos[photoIndex];
+  photos.splice(photoIndex, 1);
+
+  if (removedPath) {
+    await sb.storage.from('shots').remove([removedPath]).catch(() => {});
+  }
+
+  const { error } = await sb.from('trades').update({ photos: photos }).eq('id', activeDrawerTrade.id);
+  if (error) {
+    alert('Ошибка удаления: ' + error.message);
+    return;
+  }
+
+  activeDrawerTrade.photos = photos;
+  await renderDrawerShots(activeDrawerTrade);
+  await loadTrades();
+}
+
 
 async function uploadPhotoToTrade(e) {
   const file = e.target.files[0];
