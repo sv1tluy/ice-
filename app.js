@@ -1883,6 +1883,107 @@ normalizeImportedTrade = function(row) {
     menuList.insertBefore(extra, menuList.firstChild);
   }
 })();
+// --- Мобильный интерфейс в стиле TradeZella (шапка + Start my day + меню ≡) ---
+(function buildTradeZellaMobileUI() {
+  const topbar = document.querySelector('.topbar');
+  const heading = document.getElementById('pageHeading');
+  const mainEl = document.querySelector('.main');
+  const subheader = document.querySelector('.subheader');
+  const sidebar = document.querySelector('.sidebar');
+  if (!topbar || !heading || !mainEl || document.getElementById('mobTopBarBuilt')) return;
+
+  // Затемнение фона при открытом мобильном меню
+  const backdrop = document.createElement('div');
+  backdrop.className = 'sidebar-backdrop';
+  backdrop.id = 'mobSidebarBackdrop';
+  backdrop.onclick = closeMobileSidebar;
+  document.body.appendChild(backdrop);
+
+  // Верхняя строка: ≡ Dashboard + круглые кнопки справа
+  const headRow = document.createElement('div');
+  headRow.className = 'topbar-head-row';
+  headRow.id = 'mobTopBarBuilt';
+
+  const leftBox = document.createElement('div');
+  leftBox.className = 'mob-left-title';
+  leftBox.innerHTML = '<button type="button" class="mob-burger-btn" onclick="toggleMobileSidebar()" title="Меню">' +
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>' +
+  '</button>';
+  leftBox.appendChild(heading);
+
+  const rightBox = document.createElement('div');
+  rightBox.className = 'mob-top-actions';
+  rightBox.innerHTML =
+    '<button type="button" class="mob-circle-btn" id="mobFilterToggleBtn" onclick="toggleMobileFilters()" title="Фильтры">' +
+      '<svg viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>' +
+    '</button>' +
+    '<button type="button" class="mob-circle-btn" onclick="switchTab(\'prop\')" title="Счета и лимиты">' +
+      '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>' +
+    '</button>' +
+    '<button type="button" class="mob-circle-btn" id="mobEditWidgetBtn" onclick="toggleEditDashboard()" title="Настроить виджеты">' +
+      '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>' +
+    '</button>';
+
+  headRow.appendChild(leftBox);
+  headRow.appendChild(rightBox);
+  topbar.insertBefore(headRow, topbar.firstChild);
+
+  // Фиолетовая кнопка "Start my day" + переключатель "$ / %" под шапкой
+  const actionBar = document.createElement('div');
+  actionBar.className = 'mob-action-bar';
+  actionBar.innerHTML =
+    '<button type="button" class="mob-start-day-btn" onclick="switchTab(\'dayplan\')">' +
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>' +
+      '<span>Start my day</span>' +
+    '</button>' +
+    '<button type="button" class="mob-mode-box" id="mobModeBoxBtn" onclick="toggleDisplayMode()" title="Переключить $ / %">' +
+      (displayMode === 'PCT' ? '%' : '$') +
+    '</button>';
+
+  if (subheader) {
+    mainEl.insertBefore(actionBar, subheader);
+  }
+
+  // Закрываем мобильное меню при клике на любой пункт навигации
+  if (sidebar) {
+    sidebar.querySelectorAll('.nav-item').forEach(item => {
+      item.addEventListener('click', closeMobileSidebar);
+    });
+  }
+})();
+
+function toggleMobileSidebar() {
+  const sbEl = document.querySelector('.sidebar');
+  const bd = document.getElementById('mobSidebarBackdrop');
+  if (!sbEl) return;
+  const open = sbEl.classList.toggle('mob-open');
+  if (bd) bd.classList.toggle('open', open);
+}
+
+function closeMobileSidebar() {
+  const sbEl = document.querySelector('.sidebar');
+  const bd = document.getElementById('mobSidebarBackdrop');
+  if (sbEl) sbEl.classList.remove('mob-open');
+  if (bd) bd.classList.remove('open');
+}
+
+function toggleMobileFilters() {
+  const ctrl = document.querySelector('.topbar-controls');
+  const btn = document.getElementById('mobFilterToggleBtn');
+  if (!ctrl) return;
+  const isOpen = ctrl.classList.toggle('mob-filters-open');
+  if (btn) btn.classList.toggle('active', isOpen);
+}
+
+const _prevUpdateDisplayModeBtn = updateDisplayModeBtn;
+updateDisplayModeBtn = function() {
+  _prevUpdateDisplayModeBtn();
+  const mBox = document.getElementById('mobModeBoxBtn');
+  if (mBox) {
+    mBox.textContent = displayMode === 'PCT' ? '%' : '$';
+    mBox.classList.toggle('active', displayMode === 'PCT');
+  }
+};
 
 
 initApp();
