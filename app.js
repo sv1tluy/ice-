@@ -1334,4 +1334,14 @@ openTradeDrawer = function(id) {
   backdrop.classList.add('open');
 };
 
+const _prevInitCustomSelects = initCustomSelects;
+initCustomSelects = function() {
+  _prevInitCustomSelects();
+  ['fDir', 'fSession', 'edDir', 'edSession'].forEach(function(id) {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'block';
+  });
+};
+
+
 initApp();

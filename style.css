@@ -1896,3 +1896,84 @@ select option {
   display: flex !important;
   align-items: center !important;
 }
+/* =========================================================
+   ОПТИМИЗАЦИЯ ОКНА РЕДАКТИРОВАНИЯ СДЕЛКИ И НАТИВНЫЕ СЕЛЕКТЫ
+   ========================================================= */
+#tradeDrawerBackdrop .modal.trade-sheet-modal,
+#tradeModal .modal.trade-sheet-modal {
+  max-width: 440px !important;
+  max-height: 90vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+#tradeDrawerBackdrop .ts-body,
+#tradeModal .ts-body {
+  padding: 12px 14px !important;
+  gap: 10px !important;
+  overflow-y: auto !important;
+  flex: 1 1 auto !important;
+}
+
+#tradeDrawerBackdrop .ts-card,
+#tradeModal .ts-card {
+  padding: 11px 12px !important;
+  border-radius: 12px !important;
+}
+
+/* Показываем нативные тёмные select в карточках сделок, чтобы ничего не пропадало */
+#tradeDrawerBackdrop select,
+#tradeModal select {
+  display: block !important;
+  width: 100% !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 28px 0 10px !important;
+  background-color: #0b0d14 !important;
+  border: 1px solid #222638 !important;
+  border-radius: 10px !important;
+  color: #f3f4f8 !important;
+  font-size: 12.5px !important;
+  appearance: auto !important;
+  -webkit-appearance: menulist !important;
+  color-scheme: dark !important;
+}
+
+#tradeDrawerBackdrop .cselect-wrap,
+#tradeModal .cselect-wrap {
+  display: none !important;
+}
+
+#tradeDrawerBackdrop input,
+#tradeModal input {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 10px !important;
+  font-size: 12.5px !important;
+}
+
+#tradeDrawerBackdrop .form-grid,
+#tradeModal .form-grid {
+  gap: 8px 10px !important;
+}
+
+#tradeDrawerBackdrop .ts-footer-btns,
+#tradeModal .ts-footer-btns {
+  position: sticky !important;
+  bottom: -12px !important;
+  margin: 2px -14px -12px !important;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  background: rgba(11, 13, 19, 0.97) !important;
+  border-top: 1px solid #1e2333 !important;
+  z-index: 30 !important;
+}
+
+@media (max-width: 820px) {
+  #tradeDrawerBackdrop .modal.trade-sheet-modal,
+  #tradeModal .modal.trade-sheet-modal {
+    max-width: 100% !important;
+    height: 94vh !important;
+    max-height: 94vh !important;
+  }
+}
