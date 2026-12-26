@@ -2247,6 +2247,49 @@ openTradeDrawer = function(id) {
   renderDrawerHistory(activeDrawerTrade);
   updateEditHeroCard();
 };
+// --- Безопасное открытие старой сделки в новом окне ---
+openTradeDrawer = function(id) {
+  const trade = rawTrades.find(t => String(t.id) === String(id));
+  if (!trade) return;
+  activeDrawerTrade = trade;
+
+  const pairEl = document.getElementById('dwPairTitle');
+  const subEl = document.getElementById('dwSubDate');
+  if (pairEl) pairEl.textContent = trade.pair || 'TRADE';
+  if (subEl) subEl.textContent = (trade.date || '') + ' · ' + (trade.session || 'No session');
+
+  const setVal = (elId, val) => {
+    const el = document.getElementById(elId);
+    if (el) el.value = val;
+  };
+
+  setVal('edId', trade.id);
+  setVal('edDate', trade.date || '');
+  setVal('edPair', trade.pair || '');
+  setVal('edDir', trade.dir || 'Long');
+  setVal('edRet', trade.ret ?? 0);
+  setVal('edRisk', trade.risk || '');
+  setVal('edRr', trade.rr || '');
+  setVal('edSession', trade.session || 'New York');
+  setVal('edSetup', trade.setup || '');
+  setVal('edAccount', trade.account || 'Main');
+  setVal('edNote', trade.note || '');
+
+  const cap = getAccountCapitalByName(trade.account);
+  const ret = Number(trade.ret || 0);
+  const risk = Number(trade.risk || 0);
+  setVal('edRetPct', cap > 0 ? +((ret / cap) * 100).toFixed(2) : '');
+  setVal('edRiskPct', (cap > 0 && risk > 0) ? +((risk / cap) * 100).toFixed(2) : '');
+
+  switchDrawerTab('edit', document.querySelector('.dw-tab'));
+  if (typeof initCustomSelects === 'function') initCustomSelects();
+  if (typeof renderDrawerShots === 'function') renderDrawerShots(trade);
+  if (typeof renderDrawerHistory === 'function') renderDrawerHistory(trade);
+  if (typeof updateEditHeroCard === 'function') updateEditHeroCard();
+
+  const backdrop = document.getElementById('tradeDrawerBackdrop');
+  if (backdrop) backdrop.classList.add('open');
+};
 
 
 initApp();
