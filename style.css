@@ -2363,3 +2363,11 @@ select, select option {
     margin: 8px -14px -12px !important;
   }
 }
+/* Вкладки в окне старой сделки: скрываем неактивные, показываем только активную */
+#tradeDrawerBackdrop .dw-pane.ts-body {
+  display: none !important;
+}
+
+#tradeDrawerBackdrop .dw-pane.ts-body.active {
+  display: block !important;
+}
