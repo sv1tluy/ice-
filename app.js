@@ -2609,6 +2609,22 @@ renderDayPlanCalendar = function() {
     cntPill.className = 'stat-pill ' + (plannedCount > 0 ? 'pos' : '');
   }
 };
+// Принудительный запуск календаря планов при загрузке и переключении вкладок
+(function forceRenderPlanCalendar() {
+  if (typeof renderDayPlanCalendar === 'function') {
+    renderDayPlanCalendar();
+  }
+  const _origSwitchForPlan = switchTab;
+  switchTab = function(tab, el) {
+    _origSwitchForPlan(tab, el);
+    if (tab === 'dayplan' && typeof renderDayPlanCalendar === 'function') {
+      renderDayPlanCalendar();
+    }
+  };
+  setTimeout(function() {
+    if (typeof renderDayPlanCalendar === 'function') renderDayPlanCalendar();
+  }, 200);
+})();
 
 
 
