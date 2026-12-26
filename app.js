@@ -4874,6 +4874,79 @@ switchTab = function(tab, el) {
     renderStandaloneTvChart();
   }
 };
+// Прямой перехват клика по пункту меню TradingView в сайдбаре
+document.addEventListener('click', function(e) {
+  const navItem = e.target.closest('.nav-item');
+  if (!navItem) return;
+  const onclickAttr = navItem.getAttribute('onclick') || '';
+  if (!onclickAttr.includes("'tv'") && !navItem.textContent.includes('TradingView')) return;
+
+  e.preventDefault();
+  e.stopImmediatePropagation();
+
+  // Подсвечиваем пункт в меню и меняем заголовок
+  document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+  navItem.classList.add('active');
+  const h = document.getElementById('pageHeading');
+  if (h) h.textContent = 'TradingView';
+
+  // Удаляем все старые дубли #view-tv и создаём чистый контейнер в .main
+  document.querySelectorAll('#view-tv').forEach(el => el.remove());
+  const mainEl = document.querySelector('.main');
+  if (!mainEl) return;
+
+  document.querySelectorAll('.view-section').forEach(v => {
+    v.classList.remove('active');
+    v.style.display = 'none';
+  });
+
+  const tvView = document.createElement('div');
+  tvView.className = 'content view-section active';
+  tvView.id = 'view-tv';
+  tvView.style.display = 'block';
+  tvView.innerHTML =
+    '<div class="card" style="padding:12px;">' +
+      '<div class="card-header" style="flex-wrap:wrap;gap:10px;margin-bottom:10px;">' +
+        '<div>' +
+          '<div style="font-size:16px;font-weight:700;">График TradingView</div>' +
+          '<div class="sub-hint">Анализ рынка, уровней ликвидности и сетапов в реальном времени</div>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<select id="tvSymbolSelect" onchange="renderStandaloneTvChart()" style="display:block !important;height:36px;background:#0b0d14;border:1px solid #222638;border-radius:10px;color:#f3f4f8;padding:0 12px;font-size:12.5px;">' +
+            '<option value="OANDA:XAUUSD">XAUUSD (Gold)</option>' +
+            '<option value="BINANCE:BTCUSDT">BTCUSDT</option>' +
+            '<option value="FX:EURUSD">EURUSD</option>' +
+            '<option value="FX:GBPUSD">GBPUSD</option>' +
+            '<option value="CAPITALCOM:US100">US100 (Nasdaq)</option>' +
+            '<option value="CAPITALCOM:US30">US30 (Dow)</option>' +
+            '<option value="BINANCE:ETHUSDT">ETHUSDT</option>' +
+            '<option value="BINANCE:SOLUSDT">SOLUSDT</option>' +
+          '</select>' +
+          '<select id="tvIntervalSelect" onchange="renderStandaloneTvChart()" style="display:block !important;height:36px;background:#0b0d14;border:1px solid #222638;border-radius:10px;color:#f3f4f8;padding:0 12px;font-size:12.5px;">' +
+            '<option value="1">M1</option>' +
+            '<option value="5">M5</option>' +
+            '<option value="15" selected>M15</option>' +
+            '<option value="60">H1</option>' +
+            '<option value="240">H4</option>' +
+            '<option value="D">D1</option>' +
+          '</select>' +
+        '</div>' +
+      '</div>' +
+      '<div id="standaloneTvContainer" style="width:100%;height:calc(100vh - 165px);min-height:540px;border-radius:14px;overflow:hidden;border:1px solid #1e2333;background:#0b0d14;"></div>' +
+    '</div>';
+
+  mainEl.appendChild(tvView);
+  if (typeof renderStandaloneTvChart === 'function') renderStandaloneTvChart();
+}, true);
+
+// При переходе на любую другую вкладку возвращаем нормальное отображение .view-section
+document.addEventListener('click', function(e) {
+  const navItem = e.target.closest('.nav-item');
+  if (!navItem || navItem.textContent.includes('TradingView')) return;
+  document.querySelectorAll('.view-section').forEach(v => { v.style.display = ''; });
+  const tvEl = document.getElementById('view-tv');
+  if (tvEl) tvEl.style.display = 'none';
+}, true);
 
 
 
