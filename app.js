@@ -2246,6 +2246,138 @@ closePropModal = function() {
     modal.style.display = 'none';
   }
 };
+// =========================================================
+// ИНТЕРАКТИВНЫЕ ПРОП-СЧЕТА (АВТО-ПРОГРЕСС ОТ $ И % В СДЕЛКАХ)
+// =========================================================
+renderPropAccounts = function() {
+  const cur = String.fromCharCode(36);
+  const grid = document.getElementById('propAccountsGrid');
+  if (!grid) return;
+  const accs = getPropAccounts();
+
+  if (!accs.length) {
+    grid.innerHTML =
+      '<div class="prop-empty-box">' +
+        '<div style="font-size:14px;font-weight:600;color:var(--text-main);margin-bottom:6px;">Счетов пока нет</div>' +
+        '<div style="font-size:12px;margin-bottom:14px;">Нажмите «+ Добавить счёт», чтобы задать баланс, цель и лимиты просадки.</div>' +
+        '<button class="btn-add-trade btn-inline" onclick="openPropModal()">+ Добавить первый счёт</button>' +
+      '</div>';
+    return;
+  }
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  grid.innerHTML = accs.map(acc => {
+    const targetName = (acc.name || '').trim().toLowerCase();
+    const accTrades = rawTrades.filter(t => (t.account || 'Main').trim().toLowerCase() === targetName);
+    const size = Number(acc.size) || 100000;
+
+    // Считаем результат каждой сделки по счёту: если вписаны $ — берём $, если вписаны % — переводим % от размера счёта
+    const calcTradeDollarImpact = (t) => {
+      const usd = Number(t.ret || 0);
+      if (usd !== 0) return usd;
+      const pct = getTradePct(t);
+      return size * (pct / 100);
+    };
+
+    const pnlUsd = accTrades.reduce((s, t) => s + calcTradeDollarImpact(t), 0);
+    const pnlPct = (pnlUsd / size) * 100;
+
+    const todayPnlUsd = accTrades
+      .filter(t => t.date === todayStr)
+      .reduce((s, t) => s + calcTradeDollarImpact(t), 0);
+    const todayPnlPct = (todayPnlUsd / size) * 100;
+
+    const targetPct = Number(acc.targetPct) || 0;
+    const maxDdPct = Number(acc.maxDdPct) || 0;
+    const dailyDdPct = Number(acc.dailyDdPct) || 0;
+
+    // Прогресс цели (0..100%)
+    const targetProgress = targetPct > 0 ? Math.min(100, Math.max(0, (pnlPct / targetPct) * 100)) : 0;
+    const isPassed = targetPct > 0 && pnlPct >= targetPct;
+
+    // Прогресс общей просадки (0..100% от лимита)
+    const ddUsedPctOfLimit = (maxDdPct > 0 && pnlPct < 0) ? Math.min(100, (Math.abs(pnlPct) / maxDdPct) * 100) : 0;
+
+    // Прогресс дневной просадки (0..100% от лимита)
+    const dailyUsedPctOfLimit = (dailyDdPct > 0 && todayPnlPct < 0) ? Math.min(100, (Math.abs(todayPnlPct) / dailyDdPct) * 100) : 0;
+
+    const curBalance = size + pnlUsd;
+    const pnlFormatted = displayMode === 'PCT'
+      ? (pnlPct >= 0 ? '+' : '-') + Math.abs(pnlPct).toFixed(2) + '%'
+      : (pnlUsd >= 0 ? '+' + cur : '-' + cur) + Math.abs(pnlUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    return '<div class="prop-card" style="' + (isPassed ? 'border-color:var(--green-border);' : '') + '">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+          '<b>' + acc.name + '</b>' +
+          '<span class="prop-badge">' + (acc.phase || 'Funded') + '</span>' +
+          (isPassed ? '<span class="tag-dir tag-long">PASSED</span>' : '') +
+        '</div>' +
+        '<div>' +
+          '<button class="btn-del" onclick="openPropModal(\'' + acc.id + '\')">Edit</button> ' +
+          '<button class="btn-del" onclick="deletePropAccount(\'' + acc.id + '\')">✕</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="prop-balance-row">' +
+        '<div>' +
+          '<div class="sub-hint">Баланс (старт ' + cur + size.toLocaleString() + ')</div>' +
+          '<div style="font-size:17px;font-weight:700;">' + cur + curBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div>' +
+        '</div>' +
+        '<div style="text-align:right;">' +
+          '<div class="sub-hint">Net P&L (' + accTrades.length + ' сд.)</div>' +
+          '<div style="font-size:15px;font-weight:700;" class="' + (pnlUsd >= 0 ? 'c-green' : 'c-red') + '">' + pnlFormatted + '</div>' +
+        '</div>' +
+      '</div>' +
+
+      (targetPct > 0
+        ? '<div>' +
+            '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);">' +
+              '<span>Цель (' + targetPct + '% / ' + cur + (size * targetPct / 100).toLocaleString() + ')</span>' +
+              '<span style="color:#e2e6f3;font-weight:600;">' + Math.max(0, pnlPct).toFixed(2) + '% из ' + targetPct + '% (' + targetProgress.toFixed(0) + '%)</span>' +
+            '</div>' +
+            '<div class="prop-bar-bg"><div class="prop-bar-fill" style="width:' + targetProgress + '%;background:var(--green);"></div></div>' +
+          '</div>'
+        : '') +
+
+      (maxDdPct > 0
+        ? '<div>' +
+            '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);">' +
+              '<span>Общая просадка (' + maxDdPct + '% / ' + cur + (size * maxDdPct / 100).toLocaleString() + ')</span>' +
+              '<span style="color:' + (ddUsedPctOfLimit > 75 ? '#f87171' : '#e2e6f3') + ';font-weight:600;">' + (pnlPct < 0 ? Math.abs(pnlPct).toFixed(2) : '0.00') + '% (' + ddUsedPctOfLimit.toFixed(0) + '%)</span>' +
+            '</div>' +
+            '<div class="prop-bar-bg"><div class="prop-bar-fill" style="width:' + ddUsedPctOfLimit + '%;background:var(--red);"></div></div>' +
+          '</div>'
+        : '') +
+
+      (dailyDdPct > 0
+        ? '<div>' +
+            '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);">' +
+              '<span>Дневная просадка (' + dailyDdPct + '% / ' + cur + (size * dailyDdPct / 100).toLocaleString() + ')</span>' +
+              '<span style="color:' + (dailyUsedPctOfLimit > 75 ? '#fbbf24' : '#e2e6f3') + ';font-weight:600;">' + (todayPnlPct < 0 ? Math.abs(todayPnlPct).toFixed(2) : '0.00') + '% (' + dailyUsedPctOfLimit.toFixed(0) + '%)</span>' +
+            '</div>' +
+            '<div class="prop-bar-bg"><div class="prop-bar-fill" style="width:' + dailyUsedPctOfLimit + '%;background:#f59e0b;"></div></div>' +
+          '</div>'
+        : '') +
+    '</div>';
+  }).join('');
+};
+
+// Делаем выбор счёта в форме новой и старой сделки удобным по клику (без необходимости печатать вручную)
+['fAccount', 'edAccount'].forEach(function(inpId) {
+  const inp = document.getElementById(inpId);
+  if (!inp) return;
+  inp.addEventListener('click', function(e) {
+    e.stopPropagation();
+    if (typeof buildSheetDropdowns === 'function') buildSheetDropdowns();
+    const wrap = inp.parentElement.querySelector('.sheet-dd-wrap');
+    if (wrap) {
+      document.querySelectorAll('.sheet-dd-wrap.open').forEach(w => w.classList.remove('open'));
+      wrap.classList.add('open');
+    }
+  });
+});
 
 
 
