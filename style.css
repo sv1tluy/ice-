@@ -2473,3 +2473,28 @@ select, select option {
   background: #ef4444;
   color: #fff;
 }
+/* Идеальное выравнивание строки "Дата" и "Торговая сессия" в карточке сделки */
+#tradeModal .form-grid,
+#tradeDrawerBackdrop .form-grid {
+  align-items: end !important;
+}
+
+#tradeModal input[type="date"],
+#tradeDrawerBackdrop input[type="date"] {
+  height: 38px !important;
+  min-height: 38px !important;
+  max-height: 38px !important;
+  line-height: 38px !important;
+  padding: 0 10px !important;
+  margin: 0 !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+#tradeModal .sheet-dd-wrap,
+#tradeDrawerBackdrop .sheet-dd-wrap {
+  margin: 0 !important;
+}
