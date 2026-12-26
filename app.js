@@ -2435,6 +2435,180 @@ renderDayPlanCalendar = function() {
     cntPill.className = 'stat-pill ' + (plannedCount > 0 ? 'pos' : '');
   }
 };
+// =========================================================
+// КАЛЕНДАРЬ ПЛАНОВ С ПОДСВЕТКОЙ ДНЕЙ И ВСПЛЫВАЮЩИМ ОКНОМ ПЛАНА
+// =========================================================
+function ensureDayPlanModalExists() {
+  if (document.getElementById('dayPlanPopupModal')) return;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'overlay';
+  wrap.id = 'dayPlanPopupModal';
+  wrap.onclick = closeDayPlanPopup;
+  wrap.innerHTML =
+    '<div class="modal trade-sheet-modal" style="max-width:440px;" onclick="event.stopPropagation()">' +
+      '<div class="ts-topbar">' +
+        '<button type="button" class="ts-circle-btn" onclick="closeDayPlanPopup()">‹</button>' +
+        '<div style="text-align:center;">' +
+          '<h3 id="dpModalTitle">План дня</h3>' +
+          '<div class="sub-hint" id="dpModalSub" style="font-size:10.5px;">2026-12-26</div>' +
+        '</div>' +
+        '<button type="button" class="ts-circle-btn" onclick="closeDayPlanPopup()">✕</button>' +
+      '</div>' +
+      '<form class="ts-body" onsubmit="saveDayPlanFromPopup(event)">' +
+        '<input type="hidden" id="dpModalDate" />' +
+        '<div class="ts-card">' +
+          '<div class="form-grid form-grid-1">' +
+            '<div class="form-group">' +
+              '<label>Daily Bias (Направление)</label>' +
+              '<select id="dpModalBias" style="display:block !important;width:100%;height:38px;background:#0b0d14;border:1px solid #222638;border-radius:10px;color:#f3f4f8;padding:0 10px;">' +
+                '<option value="Bullish (Лонг)">Bullish (Лонг)</option>' +
+                '<option value="Bearish (Шорт)">Bearish (Шорт)</option>' +
+                '<option value="Neutral / Range">Neutral / Range</option>' +
+              '</select>' +
+            '</div>' +
+            '<div class="form-group">' +
+              '<label>Ключевые зоны / POI</label>' +
+              '<input type="text" id="dpModalPoi" placeholder="H4 FVG, BSL Лондона, PDL..." />' +
+            '</div>' +
+            '<div class="form-group">' +
+              '<label>Основной сценарий и условия входа</label>' +
+              '<textarea id="dpModalScenario" rows="5" placeholder="Жду снятие ликвидности Азии и слом структуры на M15..."></textarea>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ts-footer-btns">' +
+          '<button type="button" class="ts-btn-cancel" style="color:#f87171;border-color:var(--red-border);" onclick="deleteDayPlanFromPopup()">Удалить</button>' +
+          '<button type="submit" class="ts-btn-save">✓ Сохранить план</button>' +
+        '</div>' +
+      '</form>' +
+    '</div>';
+
+  document.body.appendChild(wrap);
+}
+
+function openDayPlanPopup(dateStr) {
+  ensureDayPlanModalExists();
+  const allPlans = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  const item = allPlans[dateStr] || { bias: 'Bullish (Лонг)', poi: '', scenario: '' };
+
+  document.getElementById('dpModalDate').value = dateStr;
+  document.getElementById('dpModalSub').textContent = dateStr;
+  document.getElementById('dpModalTitle').textContent = allPlans[dateStr] ? 'План на день' : 'Новый план дня';
+  document.getElementById('dpModalBias').value = item.bias || 'Bullish (Лонг)';
+  document.getElementById('dpModalPoi').value = item.poi || '';
+  document.getElementById('dpModalScenario').value = item.scenario || '';
+
+  // Синхронизируем также нижнюю форму
+  const mainDate = document.getElementById('planDate');
+  if (mainDate) {
+    mainDate.value = dateStr;
+    loadDayPlan();
+  }
+
+  const modal = document.getElementById('dayPlanPopupModal');
+  modal.style.display = 'flex';
+  modal.classList.add('open');
+}
+
+function closeDayPlanPopup() {
+  const modal = document.getElementById('dayPlanPopupModal');
+  if (modal) {
+    modal.classList.remove('open');
+    modal.style.display = 'none';
+  }
+}
+
+function saveDayPlanFromPopup(e) {
+  e.preventDefault();
+  const dateStr = document.getElementById('dpModalDate').value;
+  if (!dateStr) return;
+
+  const all = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  all[dateStr] = {
+    bias: document.getElementById('dpModalBias').value,
+    poi: document.getElementById('dpModalPoi').value.trim(),
+    scenario: document.getElementById('dpModalScenario').value.trim()
+  };
+  localStorage.setItem('ice_day_plans', JSON.stringify(all));
+
+  const mainDate = document.getElementById('planDate');
+  if (mainDate && mainDate.value === dateStr) loadDayPlan();
+
+  closeDayPlanPopup();
+  renderDayPlanCalendar();
+}
+
+function deleteDayPlanFromPopup() {
+  const dateStr = document.getElementById('dpModalDate').value;
+  if (!dateStr || !confirm('Удалить план на ' + dateStr + '?')) return;
+
+  const all = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  delete all[dateStr];
+  localStorage.setItem('ice_day_plans', JSON.stringify(all));
+
+  const mainDate = document.getElementById('planDate');
+  if (mainDate && mainDate.value === dateStr) loadDayPlan();
+
+  closeDayPlanPopup();
+  renderDayPlanCalendar();
+}
+
+// Клик по ячейке календаря открывает всплывающее окно с планом этого дня
+selectDayPlanDate = function(dateStr) {
+  openDayPlanPopup(dateStr);
+};
+
+// Отрисовка календаря планов без процентов (только подсветка дней с планами)
+renderDayPlanCalendar = function() {
+  const label = document.getElementById('dpCalMonthLabel');
+  const grid = document.getElementById('dpCalDaysGrid');
+  if (!label || !grid) return;
+
+  const year = planViewDate.getFullYear();
+  const month = planViewDate.getMonth();
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  label.textContent = monthNames[month] + ' ' + year;
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const mmStr = String(month + 1).padStart(2, '0');
+
+  const allPlans = JSON.parse(localStorage.getItem('ice_day_plans') || '{}');
+  let plannedCount = 0;
+  let html = '';
+  const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+
+  for (let i = 0; i < totalCells; i++) {
+    const dayNum = i - firstDay + 1;
+    if (dayNum < 1 || dayNum > daysInMonth) {
+      html += '<div class="cal-cell empty"></div>';
+    } else {
+      const dateStr = year + '-' + mmStr + '-' + String(dayNum).padStart(2, '0');
+      const planObj = allPlans[dateStr];
+      const hasPlan = Boolean(planObj);
+      if (hasPlan) plannedCount++;
+
+      html += '<div class="cal-cell' + (hasPlan ? ' has-day-plan' : '') + '" onclick="openDayPlanPopup(\'' + dateStr + '\')">' +
+        '<div class="cal-day-num">' + dayNum + '</div>' +
+        '<div class="cal-day-info">' +
+          (hasPlan ? '<div class="dp-plan-mark">План</div>' : '') +
+        '</div>' +
+      '</div>';
+    }
+  }
+
+  grid.innerHTML = html;
+
+  const pnlPill = document.getElementById('dpMonthPnlPill');
+  if (pnlPill) pnlPill.style.display = 'none';
+
+  const cntPill = document.getElementById('dpPlannedDaysPill');
+  if (cntPill) {
+    cntPill.textContent = plannedCount + (plannedCount === 1 ? ' day' : ' days');
+    cntPill.className = 'stat-pill ' + (plannedCount > 0 ? 'pos' : '');
+  }
+};
 
 
 

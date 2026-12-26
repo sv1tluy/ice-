@@ -2594,3 +2594,53 @@ tr.trade-row-selected {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* =========================================================
+   КАЛЕНДАРЬ ПЛАНОВ (В СТИЛЕ ОСНОВНОГО КАЛЕНДАРЯ) И МОДАЛКА ДНЯ
+   ========================================================= */
+#dpCalDaysGrid .cal-cell {
+  height: 62px !important;
+  padding: 6px 8px !important;
+  background: #10131c !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 9px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  cursor: pointer !important;
+  transition: 0.15s !important;
+}
+
+#dpCalDaysGrid .cal-cell.empty {
+  background: transparent !important;
+  border-color: rgba(30, 34, 48, 0.45) !important;
+  cursor: default !important;
+}
+
+/* Подсветка дня, в котором записан план (в стиле зелёных/активных ячеек календаря) */
+#dpCalDaysGrid .cal-cell.has-day-plan {
+  background: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(16, 185, 129, 0.42) !important;
+}
+
+#dpCalDaysGrid .cal-cell.has-day-plan .cal-day-num {
+  color: #34d399 !important;
+  font-weight: 700 !important;
+}
+
+.dp-plan-mark {
+  font-size: 11px;
+  font-weight: 700;
+  color: #34d399;
+  text-align: center;
+  letter-spacing: 0.2px;
+}
+
+@media (max-width: 820px) {
+  #dpCalDaysGrid .cal-cell {
+    height: 52px !important;
+    padding: 4px !important;
+  }
+  .dp-plan-mark {
+    font-size: 9.5px;
+  }
+}
